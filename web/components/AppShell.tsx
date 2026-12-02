@@ -12,6 +12,7 @@ import { StatusBadge } from "./StatusBadge";
 import { StatusBanner } from "./StatusBanner";
 import { cn } from "@/lib/utils";
 import { InfoTip, WithInfo } from "./ui/info";
+import { AskAi } from "./ai/AskAi";
 
 export interface JobInfo {
   id: string; name: string; running: boolean; exitCode: number | null; error: string | null;
@@ -194,6 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       <StatusBanner banners={status?.banners ?? []} />
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1500px] px-4 py-4 focus:outline-none">{children}</main>
+      <AskAi />
     </AppCtx.Provider>
   );
 }

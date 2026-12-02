@@ -6,6 +6,8 @@ import type { EChartsOption } from "echarts";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AiInsight } from "@/components/ai/AiInsight";
+import { useAiContext } from "@/components/ai/AiProvider";
 import { InfoTip } from "@/components/ui/info";
 import type { GlossaryKey } from "@/lib/glossary";
 import { axisStyle, baseOption, chartTokens, ChartTokens, EChart, toolbox } from "@/components/charts/EChart";
@@ -44,6 +46,7 @@ export default function GroupPage({ params }: { params: { slug: string } }) {
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: keyof StockRow; dir: 1 | -1 }>({ key: "rs", dir: -1 });
   const [role, setRole] = useState("");
+  useAiContext(`Theme group page for slug "${params.slug}".`);
 
   useEffect(() => {
     fetch(`/api/themes/group/${params.slug}`, { cache: "no-store" }).then(async (r) => {
@@ -97,6 +100,8 @@ export default function GroupPage({ params }: { params: { slug: string } }) {
         {tile("% > EMA20", s.pct_ema20 == null ? "–" : `${s.pct_ema20.toFixed(0)}%`, "th_pct_ema")}
         {tile("Near 52wH", s.pct_near_high == null ? "–" : `${s.pct_near_high.toFixed(0)}%`, "th_near_high")}
       </div>
+
+      <AiInsight title="AI group read" kind="group" params={{ slug: params.slug }} deps={[params.slug]} cta="Generate read" />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><CardHeader info="th_group_index" title="Group index vs market" subtitle="Equal-weight, rebased to 100 at the group's first counted session." /><CardBody>

@@ -1,245 +1,277 @@
 {
-  "date": "2026-11-23",
+  "date": "2026-12-02",
   "market_state": "LD",
   "leaders": [
     {
+      "name": "CRANES & MATERIAL HANDLING",
+      "slug": "cranes-material-handling",
+      "score": 97.9,
+      "quadrant": "Leading",
+      "ret_1M": 18.11,
+      "rel_3M": 16.05,
+      "pct_ema20": 100.0
+    },
+    {
       "name": "TEXTILES - SPINNING & YARN",
       "slug": "textiles-spinning-yarn",
-      "score": 89.6,
+      "score": 95.6,
       "quadrant": "Leading",
-      "ret_1M": 11.32,
-      "rel_3M": 8.13,
+      "ret_1M": 17.3,
+      "rel_3M": 11.5,
+      "pct_ema20": 100.0
+    },
+    {
+      "name": "TEXTILES - HOME & TECHNICAL",
+      "slug": "textiles-home-technical",
+      "score": 91.5,
+      "quadrant": "Leading",
+      "ret_1M": 13.3,
+      "rel_3M": 26.13,
       "pct_ema20": 77.8
     },
     {
-      "name": "AIRLINES, AIRPORTS & TRAVEL SERVICES",
-      "slug": "airlines-airports-travel-services",
-      "score": 87.8,
+      "name": "DAIRY",
+      "slug": "dairy",
+      "score": 89.7,
       "quadrant": "Leading",
-      "ret_1M": 13.92,
-      "rel_3M": 7.68,
-      "pct_ema20": 80.0
+      "ret_1M": 15.03,
+      "rel_3M": 15.37,
+      "pct_ema20": 83.3
     },
     {
-      "name": "PRE-ENGINEERED BUILDINGS & STRUCTURES",
-      "slug": "pre-engineered-buildings-structures",
-      "score": 87.2,
+      "name": "AEROSPACE & SPACE COMPONENTS",
+      "slug": "aerospace-space-components",
+      "score": 88.5,
       "quadrant": "Leading",
-      "ret_1M": 14.14,
-      "rel_3M": 8.72,
-      "pct_ema20": 66.7
-    },
-    {
-      "name": "HOSPITALS",
-      "slug": "hospitals",
-      "score": 83.9,
-      "quadrant": "Leading",
-      "ret_1M": 14.62,
-      "rel_3M": 5.01,
-      "pct_ema20": 80.0
-    },
-    {
-      "name": "FORGINGS & CASTINGS",
-      "slug": "forgings-castings",
-      "score": 83.7,
-      "quadrant": "Leading",
-      "ret_1M": 10.45,
-      "rel_3M": 6.7,
-      "pct_ema20": 63.6
+      "ret_1M": 11.2,
+      "rel_3M": 12.43,
+      "pct_ema20": 87.5
     }
   ],
   "emerging": [
     {
-      "name": "INSURANCE & INSURTECH",
-      "slug": "insurance-insurtech",
-      "days_in_leading": 1,
-      "from": "Improving",
-      "score": 56.2,
-      "ret_1M": 3.55,
-      "pct_ema20": 60.0
-    },
-    {
-      "name": "LUGGAGE, HELMETS & SAFETY GEAR",
-      "slug": "luggage-helmets-safety-gear",
-      "days_in_leading": 2,
-      "from": "Improving",
-      "score": 65.0,
-      "ret_1M": 2.69,
-      "pct_ema20": 66.7
-    },
-    {
-      "name": "SMALL FINANCE & NICHE LENDERS",
-      "slug": "small-finance-niche-lenders",
-      "days_in_leading": 2,
-      "from": "Improving",
-      "score": 56.0,
-      "ret_1M": 3.59,
-      "pct_ema20": 35.7
-    },
-    {
-      "name": "ROAD & HIGHWAY EPC",
-      "slug": "road-highway-epc",
-      "days_in_leading": 2,
-      "from": "Improving",
-      "score": 45.9,
-      "ret_1M": 1.78,
-      "pct_ema20": 25.0
-    },
-    {
       "name": "AIR CONDITIONING & COOLING",
       "slug": "air-conditioning-cooling",
-      "days_in_leading": 3,
+      "days_in_leading": 1,
       "from": "Improving",
-      "score": 76.8,
-      "ret_1M": 6.12,
-      "pct_ema20": 83.3
+      "score": 58.0,
+      "ret_1M": 4.52,
+      "pct_ema20": 50.0
+    },
+    {
+      "name": "LUBRICANTS & SPECIALTY OILS",
+      "slug": "lubricants-specialty-oils",
+      "days_in_leading": 1,
+      "from": "Lagging",
+      "score": 52.6,
+      "ret_1M": 3.48,
+      "pct_ema20": 50.0
+    },
+    {
+      "name": "SUGAR & ETHANOL",
+      "slug": "sugar-ethanol",
+      "days_in_leading": 2,
+      "from": "Improving",
+      "score": 81.5,
+      "ret_1M": 9.8,
+      "pct_ema20": 76.5
+    },
+    {
+      "name": "FOOTWEAR & LEATHER",
+      "slug": "footwear-leather",
+      "days_in_leading": 2,
+      "from": "Improving",
+      "score": 59.7,
+      "ret_1M": 6.18,
+      "pct_ema20": 50.0
+    },
+    {
+      "name": "INDUSTRIAL AUTOMATION & CONTROLS",
+      "slug": "industrial-automation-controls",
+      "days_in_leading": 2,
+      "from": "Improving",
+      "score": 58.1,
+      "ret_1M": 7.04,
+      "pct_ema20": 77.8
     }
   ],
   "deteriorating": [
-    {
-      "name": "WHITE GOODS & SMALL APPLIANCES",
-      "slug": "white-goods-small-appliances",
-      "now": "Weakening",
-      "left_leading_days_ago": 1,
-      "score": 45.2,
-      "ret_1M": 2.82
-    },
     {
       "name": "WATCHES & EYEWEAR",
       "slug": "watches-eyewear",
       "now": "Weakening",
       "left_leading_days_ago": 1,
       "score": 78.3,
-      "ret_1M": 13.79
+      "ret_1M": 15.43
     },
     {
-      "name": "TRACTORS & FARM EQUIPMENT",
-      "slug": "tractors-farm-equipment",
+      "name": "AIRLINES, AIRPORTS & TRAVEL SERVICES",
+      "slug": "airlines-airports-travel-services",
       "now": "Weakening",
       "left_leading_days_ago": 1,
-      "score": 44.8,
-      "ret_1M": 3.17
+      "score": 71.5,
+      "ret_1M": 16.98
     },
     {
-      "name": "AUTO RETAIL & DEALERSHIPS",
-      "slug": "auto-retail-dealerships",
+      "name": "CEMENT & CEMENT PRODUCTS",
+      "slug": "cement-cement-products",
       "now": "Weakening",
       "left_leading_days_ago": 1,
-      "score": 57.9,
-      "ret_1M": 7.55
+      "score": 49.2,
+      "ret_1M": 8.92
     },
     {
-      "name": "CO-WORKING & FLEX WORKSPACE",
-      "slug": "co-working-flex-workspace",
+      "name": "AUTO ANCILLARY - DRIVELINE & SYSTEMS",
+      "slug": "auto-ancillary-driveline-systems",
       "now": "Weakening",
       "left_leading_days_ago": 1,
-      "score": 51.8,
-      "ret_1M": 7.11
+      "score": 59.9,
+      "ret_1M": 8.73
+    },
+    {
+      "name": "IT - ER&D AND NICHE SERVICES",
+      "slug": "it-er-d-and-niche-services",
+      "now": "Lagging",
+      "left_leading_days_ago": 1,
+      "score": 34.2,
+      "ret_1M": 1.83
     }
   ],
   "thrusts": [
     {
-      "name": "AUTO RETAIL & DEALERSHIPS",
-      "slug": "auto-retail-dealerships",
-      "pct_ema20": 66.7,
+      "name": "SUGAR & ETHANOL",
+      "slug": "sugar-ethanol",
+      "pct_ema20": 76.5,
       "from": 0.0,
-      "rise": 66.7,
-      "n_eligible": 3
+      "rise": 76.5,
+      "n_eligible": 17
+    },
+    {
+      "name": "AEROSPACE & SPACE COMPONENTS",
+      "slug": "aerospace-space-components",
+      "pct_ema20": 87.5,
+      "from": 25.0,
+      "rise": 62.5,
+      "n_eligible": 8
+    },
+    {
+      "name": "CNC MACHINES & MACHINE TOOLS",
+      "slug": "cnc-machines-machine-tools",
+      "pct_ema20": 66.7,
+      "from": 11.1,
+      "rise": 55.6,
+      "n_eligible": 9
+    },
+    {
+      "name": "INDUSTRIAL AUTOMATION & CONTROLS",
+      "slug": "industrial-automation-controls",
+      "pct_ema20": 77.8,
+      "from": 22.2,
+      "rise": 55.6,
+      "n_eligible": 9
+    },
+    {
+      "name": "OIL & GAS SERVICES & EQUIPMENT",
+      "slug": "oil-gas-services-equipment",
+      "pct_ema20": 75.0,
+      "from": 25.0,
+      "rise": 50.0,
+      "n_eligible": 4
     }
   ],
   "top_stocks": [
     {
-      "symbol": "THOMASCOOK",
-      "group": "AIRLINES, AIRPORTS & TRAVEL SERVICES",
-      "ret_1d": 12.85,
-      "ret_21d": 36.8,
-      "rs": 95.0
+      "symbol": "ICIL",
+      "group": "TEXTILES - HOME & TECHNICAL",
+      "ret_1d": 0.08,
+      "ret_21d": 50.59,
+      "rs": 99.1
     },
     {
-      "symbol": "INDOMIM",
-      "group": "FORGINGS & CASTINGS",
-      "ret_1d": 1.45,
-      "ret_21d": 16.83,
-      "rs": 94.1
+      "symbol": "FILATEX",
+      "group": "TEXTILES - HOME & TECHNICAL",
+      "ret_1d": -1.57,
+      "ret_21d": 31.26,
+      "rs": 98.5
     },
     {
-      "symbol": "SANSERA",
-      "group": "FORGINGS & CASTINGS",
-      "ret_1d": -3.73,
-      "ret_21d": 16.13,
-      "rs": 92.7
+      "symbol": "WELSPUNLIV",
+      "group": "TEXTILES - HOME & TECHNICAL",
+      "ret_1d": 2.03,
+      "ret_21d": 31.8,
+      "rs": 98.3
     },
     {
-      "symbol": "SANGAMIND",
-      "group": "TEXTILES - SPINNING & YARN",
-      "ret_1d": 3.32,
-      "ret_21d": 18.04,
-      "rs": 92.5
+      "symbol": "PARAGMILK",
+      "group": "DAIRY",
+      "ret_1d": -1.55,
+      "ret_21d": 43.3,
+      "rs": 96.8
+    },
+    {
+      "symbol": "UNIMECH",
+      "group": "AEROSPACE & SPACE COMPONENTS",
+      "ret_1d": 3.24,
+      "ret_21d": 21.2,
+      "rs": 95.1
     },
     {
       "symbol": "SPORTKING",
       "group": "TEXTILES - SPINNING & YARN",
-      "ret_1d": 8.09,
-      "ret_21d": 16.38,
-      "rs": 91.2
+      "ret_1d": 1.08,
+      "ret_21d": 42.17,
+      "rs": 94.1
     },
     {
-      "symbol": "YATHARTH",
-      "group": "HOSPITALS",
-      "ret_1d": -0.75,
-      "ret_21d": 17.84,
-      "rs": 90.0
+      "symbol": "ACE",
+      "group": "CRANES & MATERIAL HANDLING",
+      "ret_1d": -1.61,
+      "ret_21d": 34.21,
+      "rs": 93.9
     },
     {
-      "symbol": "NELCAST",
-      "group": "FORGINGS & CASTINGS",
-      "ret_1d": 4.59,
-      "ret_21d": 25.13,
-      "rs": 89.1
+      "symbol": "MILKYMIST",
+      "group": "DAIRY",
+      "ret_1d": 0.15,
+      "ret_21d": 18.33,
+      "rs": 93.9
     },
     {
-      "symbol": "NITINSPIN",
-      "group": "TEXTILES - SPINNING & YARN",
-      "ret_1d": -0.78,
-      "ret_21d": 12.24,
-      "rs": 88.3
+      "symbol": "DYNAMATECH",
+      "group": "AEROSPACE & SPACE COMPONENTS",
+      "ret_1d": 0.63,
+      "ret_21d": 27.41,
+      "rs": 93.9
     },
     {
-      "symbol": "INDIGO",
-      "group": "AIRLINES, AIRPORTS & TRAVEL SERVICES",
-      "ret_1d": -1.16,
-      "ret_21d": 20.07,
-      "rs": 86.2
-    },
-    {
-      "symbol": "MEDANTA",
-      "group": "HOSPITALS",
-      "ret_1d": 1.35,
-      "ret_21d": 25.2,
-      "rs": 86.2
+      "symbol": "BEML",
+      "group": "CRANES & MATERIAL HANDLING",
+      "ret_1d": -0.31,
+      "ret_21d": 19.73,
+      "rs": 90.4
     }
   ],
   "worst_groups": [
     {
+      "name": "EDUCATION & EDTECH",
+      "slug": "education-edtech",
+      "score": 11.5,
+      "quadrant": "Lagging",
+      "ret_1M": -1.21
+    },
+    {
       "name": "CARBON BLACK & GRAPHITE",
       "slug": "carbon-black-graphite",
-      "score": 12.4,
+      "score": 14.6,
       "quadrant": "Lagging",
-      "ret_1M": -7.55
+      "ret_1M": -5.94
     },
     {
-      "name": "CREDIT RATING AGENCIES",
-      "slug": "credit-rating-agencies",
-      "score": 15.5,
+      "name": "STAINLESS STEEL & SPECIAL ALLOYS",
+      "slug": "stainless-steel-special-alloys",
+      "score": 14.6,
       "quadrant": "Lagging",
-      "ret_1M": -6.98
-    },
-    {
-      "name": "PAPER & PAPERBOARD",
-      "slug": "paper-paperboard",
-      "score": 17.1,
-      "quadrant": "Lagging",
-      "ret_1M": -5.31
+      "ret_1M": -1.08
     }
   ]
 }

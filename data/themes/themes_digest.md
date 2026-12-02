@@ -1,39 +1,43 @@
-# Theme digest - 2026-11-23
+# Theme digest - 2026-12-02
 
 Market state (EMA20, ALL): **LD**
 
 ## Leading groups
-- TEXTILES - SPINNING & YARN: score 89.6, Leading, 1M 11.32%, 3M vs market 8.13%, 77.8% above EMA20
-- AIRLINES, AIRPORTS & TRAVEL SERVICES: score 87.8, Leading, 1M 13.92%, 3M vs market 7.68%, 80.0% above EMA20
-- PRE-ENGINEERED BUILDINGS & STRUCTURES: score 87.2, Leading, 1M 14.14%, 3M vs market 8.72%, 66.7% above EMA20
-- HOSPITALS: score 83.9, Leading, 1M 14.62%, 3M vs market 5.01%, 80.0% above EMA20
-- FORGINGS & CASTINGS: score 83.7, Leading, 1M 10.45%, 3M vs market 6.7%, 63.6% above EMA20
+- CRANES & MATERIAL HANDLING: score 97.9, Leading, 1M 18.11%, 3M vs market 16.05%, 100.0% above EMA20
+- TEXTILES - SPINNING & YARN: score 95.6, Leading, 1M 17.3%, 3M vs market 11.5%, 100.0% above EMA20
+- TEXTILES - HOME & TECHNICAL: score 91.5, Leading, 1M 13.3%, 3M vs market 26.13%, 77.8% above EMA20
+- DAIRY: score 89.7, Leading, 1M 15.03%, 3M vs market 15.37%, 83.3% above EMA20
+- AEROSPACE & SPACE COMPONENTS: score 88.5, Leading, 1M 11.2%, 3M vs market 12.43%, 87.5% above EMA20
 
 ## Newly leading
-- INSURANCE & INSURTECH (in Leading 1d, from Improving)
-- LUGGAGE, HELMETS & SAFETY GEAR (in Leading 2d, from Improving)
-- SMALL FINANCE & NICHE LENDERS (in Leading 2d, from Improving)
-- ROAD & HIGHWAY EPC (in Leading 2d, from Improving)
-- AIR CONDITIONING & COOLING (in Leading 3d, from Improving)
+- AIR CONDITIONING & COOLING (in Leading 1d, from Improving)
+- LUBRICANTS & SPECIALTY OILS (in Leading 1d, from Lagging)
+- SUGAR & ETHANOL (in Leading 2d, from Improving)
+- FOOTWEAR & LEATHER (in Leading 2d, from Improving)
+- INDUSTRIAL AUTOMATION & CONTROLS (in Leading 2d, from Improving)
 
 ## Losing leadership
-- WHITE GOODS & SMALL APPLIANCES (now Weakening, left Leading 1d ago)
 - WATCHES & EYEWEAR (now Weakening, left Leading 1d ago)
-- TRACTORS & FARM EQUIPMENT (now Weakening, left Leading 1d ago)
-- AUTO RETAIL & DEALERSHIPS (now Weakening, left Leading 1d ago)
-- CO-WORKING & FLEX WORKSPACE (now Weakening, left Leading 1d ago)
+- AIRLINES, AIRPORTS & TRAVEL SERVICES (now Weakening, left Leading 1d ago)
+- CEMENT & CEMENT PRODUCTS (now Weakening, left Leading 1d ago)
+- AUTO ANCILLARY - DRIVELINE & SYSTEMS (now Weakening, left Leading 1d ago)
+- IT - ER&D AND NICHE SERVICES (now Lagging, left Leading 1d ago)
 
 ## Breadth thrusts
-- AUTO RETAIL & DEALERSHIPS (0.0% -> 66.7% above EMA20)
+- SUGAR & ETHANOL (0.0% -> 76.5% above EMA20)
+- AEROSPACE & SPACE COMPONENTS (25.0% -> 87.5% above EMA20)
+- CNC MACHINES & MACHINE TOOLS (11.1% -> 66.7% above EMA20)
+- INDUSTRIAL AUTOMATION & CONTROLS (22.2% -> 77.8% above EMA20)
+- OIL & GAS SERVICES & EQUIPMENT (25.0% -> 75.0% above EMA20)
 
 ## Leader stocks in leading groups
-- THOMASCOOK (AIRLINES, AIRPORTS & TRAVEL SERVICES): 1M 36.8%, RS 95.0
-- INDOMIM (FORGINGS & CASTINGS): 1M 16.83%, RS 94.1
-- SANSERA (FORGINGS & CASTINGS): 1M 16.13%, RS 92.7
-- SANGAMIND (TEXTILES - SPINNING & YARN): 1M 18.04%, RS 92.5
-- SPORTKING (TEXTILES - SPINNING & YARN): 1M 16.38%, RS 91.2
-- YATHARTH (HOSPITALS): 1M 17.84%, RS 90.0
-- NELCAST (FORGINGS & CASTINGS): 1M 25.13%, RS 89.1
-- NITINSPIN (TEXTILES - SPINNING & YARN): 1M 12.24%, RS 88.3
-- INDIGO (AIRLINES, AIRPORTS & TRAVEL SERVICES): 1M 20.07%, RS 86.2
-- MEDANTA (HOSPITALS): 1M 25.2%, RS 86.2
+- ICIL (TEXTILES - HOME & TECHNICAL): 1M 50.59%, RS 99.1
+- FILATEX (TEXTILES - HOME & TECHNICAL): 1M 31.26%, RS 98.5
+- WELSPUNLIV (TEXTILES - HOME & TECHNICAL): 1M 31.8%, RS 98.3
+- PARAGMILK (DAIRY): 1M 43.3%, RS 96.8
+- UNIMECH (AEROSPACE & SPACE COMPONENTS): 1M 21.2%, RS 95.1
+- SPORTKING (TEXTILES - SPINNING & YARN): 1M 42.17%, RS 94.1
+- ACE (CRANES & MATERIAL HANDLING): 1M 34.21%, RS 93.9
+- MILKYMIST (DAIRY): 1M 18.33%, RS 93.9
+- DYNAMATECH (AEROSPACE & SPACE COMPONENTS): 1M 27.41%, RS 93.9
+- BEML (CRANES & MATERIAL HANDLING): 1M 19.73%, RS 90.4

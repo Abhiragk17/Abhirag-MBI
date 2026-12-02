@@ -82,3 +82,22 @@ Views: leaderboard and heatmap, rotation graph (RRG, with a time slider), top gr
 watchlist export, the groups that work in each market state, and group correlation. `/themes/<group>` has the detail page.
 Everything is editable on the Config page (thresholds, score weights, aliases, the group list), stored in `data/config/theme_config.json` and `data/config/themes.txt`.
 Full explanation: [explanations/themes and sector rotation.md](explanations/themes%20and%20sector%20rotation.md).
+
+## AI insights (Claude Agent SDK)
+
+Context-aware AI sits on top of the computed data. It lives entirely in `web/` (`web/lib/ai`, `web/app/api/ai`, `web/components/ai`); nothing in `mbi/` changes.
+
+| Where | What it does |
+|---|---|
+| Dashboard | **AI market briefing**: regime read, what changed vs. prior session and recent weeks, bucket divergences, and `find_similar_days` analogs (what breadth did 5/10/20 sessions after comparable days) |
+| Themes | **AI rotation brief**: where money is flowing, what is fading, whether leadership is broad or narrow against the breadth regime |
+| Theme group | **AI group read**: trajectory, who drives the group, concentration |
+| Stock page | **AI stock read**: setup, standing versus group peers, risk/invalidation |
+| Scanner | **Describe a scan** in plain English (mapped to real fields, validated, match-count tested, loosened if too tight), plus **AI read of these matches** |
+| Everywhere | **Ask AI** copilot (⌘K / Ctrl+K). Each page registers what it shows (`useAiContext`), so questions can be terse |
+
+How it works:
+- The agent gets only read-only in-process tools over `data/` (`web/lib/ai/tools.ts`): market snapshot, breadth history, similar days, theme overview/group, stock snapshot, field search, run scan. Built-in tools (files, shell, web) are disabled and project settings are not loaded.
+- Insights are cached per data date in `data/ai/` (git-ignored). Cards check the cache on load and only spend tokens when you click Generate or Regenerate.
+- Auth: uses the Claude Code login on the machine running `npm start`, or `ANTHROPIC_API_KEY`. `MBI_AI_MODEL` picks the model (default `sonnet`).
+- Output is descriptive analysis of EOD data, not investment advice. The prompts forbid price targets and buy/sell calls.

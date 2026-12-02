@@ -6,6 +6,8 @@ import { Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
 import { Button, Segmented } from "@/components/ui/button";
 import { InfoTip, WithInfo } from "@/components/ui/info";
 import { chartTokens } from "@/components/charts/EChart";
+import { AiInsight } from "@/components/ai/AiInsight";
+import { useAiContext } from "@/components/ai/AiProvider";
 import { Alerts } from "@/components/themes/Alerts";
 import { Leaderboard } from "@/components/themes/Leaderboard";
 import { Movers } from "@/components/themes/Movers";
@@ -27,6 +29,7 @@ export default function ThemesPage() {
   const regime = useThemeData<RegimeData>("regime", dataVersion);
   const corr = useThemeData<CorrData>("corr", dataVersion);
   const running = !!status?.job?.running;
+  useAiContext(`Themes page, "${tab}" tab.`);
 
   if (latest.loading && !latest.data) return <Skeleton className="h-64" label="Loading themes" />;
   if (!latest.data || !latest.data.groups.length) {
@@ -53,6 +56,8 @@ export default function ThemesPage() {
           <WithInfo k="th_recompute"><Button size="sm" variant="outline" disabled={running} onClick={() => runJob("themes")}>{running ? "Running…" : "Recompute themes"}</Button></WithInfo>
         </div>
       </div>
+
+      <AiInsight title="AI rotation brief" kind="themes" params={{}} deps={[]} cta="Generate brief" />
 
       <Segmented<Tab> label="Section" value={tab} onChange={setTab} options={[
         { value: "leaderboard", label: "Leaderboard" }, { value: "rotation", label: "Rotation (RRG)" }, { value: "movers", label: "Movers" },

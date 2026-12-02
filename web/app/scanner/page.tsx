@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { Button, Segmented } from "@/components/ui/button";
+import { AiInsight } from "@/components/ai/AiInsight";
+import { useAiContext } from "@/components/ai/AiProvider";
+import { AskScan, type AiScanResult } from "@/components/ai/AskScan";
 import { FieldPicker } from "@/components/scanner/FieldPicker";
 import { ConditionRow } from "@/components/scanner/ConditionRow";
 import { ResultsTable } from "@/components/scanner/ResultsTable";
@@ -68,6 +71,21 @@ export default function ScannerPage() {
     return [...columns, ...Array.from(new Set(extra))];
   }, [columns, scan.conditions, ix]);
 
+  useAiContext(`Scanner page with ${scan.conditions.length} condition(s) (match ${scan.match}) and ${hits.length} matching stocks.`);
+
+  // compact description of the current scan and its best matches, for the "explain these results" insight
+  const explainSummary = useMemo(() => {
+    if (!data || !ix || !hits.length || hits.length > 400) return "";
+    const conds = scan.conditions.filter((c) => isActive(c, ix)).map((c) => `${ix.field[c.field]?.label ?? c.field} ${c.op} ${c.vsField ? `${c.mult}× ${ix.field[c.vsField]?.label ?? c.vsField}` : c.value}${c.op === "between" ? `..${c.value2}` : ""}`);
+    const rs = ix.col.rs_rating, sym = ix.col.symbol, grp = ix.col.group;
+    const top = [...hits].sort((a, b) => ((data.rows[b][rs] as number) ?? 0) - ((data.rows[a][rs] as number) ?? 0)).slice(0, 30)
+      .map((i) => `${data.rows[i][sym]} (${data.rows[i][grp]}, RS ${data.rows[i][rs] ?? "–"})`);
+    const byGroup: Record<string, number> = {};
+    hits.forEach((i) => { const g = String(data.rows[i][grp]); byGroup[g] = (byGroup[g] ?? 0) + 1; });
+    const groups = Object.entries(byGroup).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, n]) => `${g}: ${n}`);
+    return `Scan on ${data.date} (match ${scan.match}): ${conds.join("; ") || "no conditions"}. Buckets: ${scan.universe.buckets.join(",") || "all"}. ${hits.length} matches.\nTop groups by count: ${groups.join(", ")}.\nTop 30 by RS: ${top.join(", ")}.`;
+  }, [data, ix, hits, scan]);
+
   if (error) {
     return (
       <div className="mx-auto mt-10 flex max-w-lg flex-col items-center gap-3">
@@ -109,6 +127,11 @@ export default function ScannerPage() {
           }
         />
         <CardBody>
+          <AskScan onApply={(r: AiScanResult) => {
+            setScan(r.scan);
+            setColumns((c) => [...c, ...r.columns.filter((k) => !c.includes(k))]);
+            setPresetNote(`AI: ${r.summary}${r.problems.length ? ` (ignored: ${r.problems.join("; ")})` : ""}`);
+          }} />
           <div className="mb-3">
             <p className="mb-1.5 text-xs font-medium text-ink-2">Ready-made scans</p>
             <div className="flex flex-wrap gap-1.5">
@@ -191,6 +214,8 @@ export default function ScannerPage() {
           </div>
         </CardBody>
       </Card>
+
+      {explainSummary ? <AiInsight title="AI read of these matches" kind="scan" params={{ summary: explainSummary }} deps={[explainSummary]} cta="Explain matches" /> : null}
 
       <Card>
         <CardHeader

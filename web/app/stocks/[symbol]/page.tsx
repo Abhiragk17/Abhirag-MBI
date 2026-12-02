@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
+import { AiInsight } from "@/components/ai/AiInsight";
+import { useAiContext } from "@/components/ai/AiProvider";
 import { StockChart } from "@/components/stock/StockChart";
 import { EMA_COLORS } from "@/components/stock/emaColors";
 import { BUCKET_LABEL } from "@/lib/states";
@@ -23,6 +25,7 @@ export default function StockPage({ params }: { params: { symbol: string } }) {
   const symbol = decodeURIComponent(params.symbol).toUpperCase();
   const [data, setData] = useState<StockBars | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAiContext(`Stock chart page for symbol ${symbol}.`);
 
   useEffect(() => {
     let live = true;
@@ -54,6 +57,7 @@ export default function StockPage({ params }: { params: { symbol: string } }) {
   return (
     <div className="flex flex-col gap-3">
       <Link href={`/stocks?ema=${ema}`} className="w-fit text-xs text-ink-2 underline">← All stocks</Link>
+      {data ? <AiInsight title="AI stock read" kind="stock" params={{ symbol }} deps={[symbol]} cta="Generate read" /> : null}
       {error ? (
         <EmptyState title={`No chart for ${symbol}`} reason={error} className="mx-auto mt-6 max-w-lg" />
       ) : !data ? (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
+import { AiProvider } from "@/components/ai/AiProvider";
 
 export const metadata: Metadata = {
   title: "Market Breadth · India",
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen font-sans antialiased">
         <Suspense fallback={null}>
-          <AppShell>{children}</AppShell>
+          <AiProvider>
+            <AppShell>{children}</AppShell>
+          </AiProvider>
         </Suspense>
       </body>
     </html>

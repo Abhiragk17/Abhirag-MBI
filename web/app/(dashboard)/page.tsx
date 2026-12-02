@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { Button, Segmented } from "@/components/ui/button";
+import { AiInsight } from "@/components/ai/AiInsight";
+import { useAiContext } from "@/components/ai/AiProvider";
 import { MarketStateCard } from "@/components/MarketStateCard";
 import { StateStats } from "@/components/StateStats";
 import { DateRange } from "@/components/DateRange";
@@ -47,6 +49,7 @@ export default function Dashboard() {
   const [emaView, setEmaView] = useState<"single" | "multiples">("single");
   const [heatMetric, setHeatMetric] = useState<"pct" | "vr">("pct");
   const [vrBuckets, setVrBucketsState] = useState<Bucket[]>(["ALL"]);
+  useAiContext(`Dashboard: breadth for bucket ${bucket}, ${range} chart range, EMA${ema} lens.`);
 
   // per-viewer convenience: remember which buckets the volume chart draws
   useEffect(() => {
@@ -111,6 +114,8 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-4">
       <MarketStateCard latest={latest} bucket={bucket} ema={ema} raw={raw} setRaw={setRaw} cfg={cfg} />
+
+      <AiInsight title="AI market briefing" kind="market" params={{ ema }} deps={[ema]} cta="Generate briefing" />
 
       <div className="-mb-2 flex items-center gap-1.5 text-xs text-ink-2">
         <WithInfo k="buckets">Buckets · click a tile to select it</WithInfo>
