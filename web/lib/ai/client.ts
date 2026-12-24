@@ -9,7 +9,7 @@ export type AiEvent =
 
 export const TOOL_LABEL: Record<string, string> = {
   get_market_snapshot: "Reading today's breadth", get_breadth_history: "Reading breadth history", find_similar_days: "Finding similar past sessions",
-  get_theme_overview: "Scanning sector rotation", get_theme_group: "Reading the theme group", get_stock: "Reading the stock", search_fields: "Looking up scanner fields", run_scan: "Testing the scan",
+  get_theme_overview: "Scanning sector rotation", get_theme_group: "Reading the theme group", get_stock: "Reading the stock", search_fields: "Looking up scanner fields", run_scan: "Testing the scan", WebSearch: "Searching the news",
 };
 
 export interface AiState { text: string; status: "idle" | "loading" | "streaming" | "done" | "error"; step: string | null; error: string | null; cached: boolean; generatedAt: string | null }

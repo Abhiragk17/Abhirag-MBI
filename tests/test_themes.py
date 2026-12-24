@@ -129,3 +129,98 @@ def test_sanitise_clamps_bad_values():
     assert out["winsor"] == 0.9 and out["min_history"] == themes.DEFAULT_CONFIG["min_history"]
     assert out["weights"] == themes.DEFAULT_CONFIG["weights"] and out["rrg"]["ratio_window"] == 5
     assert out["aliases"] == {"A": "B"}
+
+
+def test_group_delivery_aggregates_liquid_established_stocks_only():
+    import numpy as np
+    import pandas as pd
+    from mbi import themes
+    sts = [{"symbol": s, "liquid": liq, "new": new, "traded": True, "suspect": False} for s, liq, new in
+           (("A", True, False), ("B", True, False), ("C", True, False), ("D", False, False), ("E", True, True))]
+    deliv = {"deliv_val_cr": pd.Series({"A": 6.0, "B": 2.0, "C": 3.0, "D": 100.0, "E": 100.0}),
+             "deliv_pct_chg": pd.Series({"A": 4.0, "B": -2.0, "C": 3.0, "D": 50.0, "E": 50.0}),
+             "accum_score": pd.Series({"A": 80.0, "B": 10.0, "C": 50.0, "D": 99.0, "E": 99.0}),
+             "accum_flag": pd.Series({"A": 1.0, "B": 0.0, "C": 0.0, "D": 1.0, "E": 1.0}),
+             "distrib_flag": pd.Series({"A": 0.0, "B": 1.0, "C": 0.0, "D": 0.0, "E": 0.0})}
+    tv = pd.Series({"A": 10.0, "B": 10.0, "C": 10.0, "D": 10.0, "E": 10.0})
+    g = themes._group_delivery(sts, deliv, tv)
+    assert g["deliv_pct"] == round(11 / 30 * 100, 1)             # D (illiquid) and E (new) are ignored
+    assert g["pct_accum"] == round(100 / 3, 1) and g["pct_distrib"] == round(100 / 3, 1) and g["accum_score"] == round(140 / 3, 1)
+    assert g["deliv_chg"] == round(5 / 3, 1)
+    assert themes._group_delivery(sts, None, tv)["deliv_pct"] is None
+    assert themes._group_delivery(sts[3:], deliv, tv)["pct_accum"] is None   # nobody eligible
+
+
+# --------------------------------------------------------------------------- benchmark choice and the sector layer
+
+def _bench_frames(n=40, stocks=8):
+    import numpy as np
+    import pandas as pd
+    idx = pd.bdate_range("2025-01-01", periods=n)
+    syms = [f"S{i}" for i in range(stocks)]
+    close = pd.DataFrame({s: 100.0 * (1.01 + 0.001 * i) ** np.arange(n) for i, s in enumerate(syms)}, index=idx)
+    tv = pd.DataFrame(1e8, index=idx, columns=syms)
+    return close, tv, syms
+
+
+def test_bucket_benchmark_uses_each_days_own_membership():
+    import pandas as pd
+    from mbi import themes
+    close, tv, syms = _bench_frames()
+    cfg = themes.DEFAULT_CONFIG
+    bk = pd.DataFrame("LARGECAP", index=close.index, columns=syms)
+    bk.loc[:, syms[5:]] = "SMALLCAP"                                  # S5..S7 are smallcaps
+    large = themes.bucket_benchmark_returns(close, tv, bk, "LARGECAP", cfg)
+    assert large.iloc[:20].isna().all() or large.isna().sum() > 0     # 5 members is the minimum, and history warms up first
+    r = close.pct_change()
+    assert abs(large.iloc[-1] - r[syms[:5]].iloc[-1].mean()) < 1e-12 and abs(themes.bucket_benchmark_returns(close, tv, bk, "ALL", cfg).iloc[-1] - r.iloc[-1].mean()) < 1e-12
+    assert themes.bucket_benchmark_returns(close, tv, bk, "SMALLCAP", cfg).isna().all()   # only 3 smallcaps: never enough
+    moved = bk.copy()
+    moved.iloc[-5:, 5] = "LARGECAP"                                   # S5 joins the bucket for the last five sessions only
+    big = themes.bucket_benchmark_returns(close, tv, moved, "LARGECAP", cfg)
+    assert abs(big.iloc[-1] - r[syms[:6]].iloc[-1].mean()) < 1e-12 and abs(big.iloc[-6] - r[syms[:5]].iloc[-6].mean()) < 1e-12
+
+
+def test_illiquid_or_jumpy_stocks_do_not_enter_the_benchmark():
+    import pandas as pd
+    from mbi import themes
+    close, tv, syms = _bench_frames(stocks=6)
+    cfg = themes.DEFAULT_CONFIG
+    bk = pd.DataFrame("LARGECAP", index=close.index, columns=syms)
+    tv[syms[0]] = 1e5                                                 # far below the liquidity floor
+    close.loc[close.index[-1], syms[1]] *= 3                          # looks like an unadjusted split
+    b = themes.bucket_benchmark_returns(close, tv, bk, "ALL", cfg)
+    assert pd.isna(b.iloc[-1])                                        # only 4 clean stocks are left: below the 5-stock minimum
+
+
+def test_benchmark_config_is_validated():
+    from mbi import themes
+    assert themes.sanitise({"benchmark": "LARGECAP"})["benchmark"] == "LARGECAP"
+    assert themes.sanitise({"benchmark": "nonsense"})["benchmark"] == "themes" and themes.sanitise({})["benchmark"] == "themes"
+    assert set(themes.BENCHMARKS) == {"themes", "ALL", "LARGECAP", "MIDCAP", "SMALLCAP", "MICROCAP", "NANOCAP"}
+
+
+def test_sector_symbols_union_groups_and_park_unlisted_ones_under_other():
+    from mbi import themes
+    groups = {"G1": ["A", "B"], "G2": ["C", "B"], "G3": ["D"], "G4": ["E"]}
+    sectors = {"Fin": ["G1", "G2", "GONE"], "Tech": ["G3"]}
+    out, of = themes.sector_symbols(groups, sectors)
+    assert out == {"Fin": ["A", "B", "C"], "Tech": ["D"], "Other": ["E"]} and of["G4"] == "Other" and "GONE" not in of
+
+
+def test_shipped_sector_file_covers_every_shipped_group():
+    import json
+    from mbi import paths, themes
+    groups = themes.parse_themes((paths.ROOT / "Indian_Micro_Sector_Themes.txt").read_text(encoding="utf-8"))
+    sectors = json.loads((paths.ROOT / "Indian_Theme_Sectors.json").read_text(encoding="utf-8"))["sectors"]
+    listed = [g for gs in sectors.values() for g in gs]
+    assert sorted(set(groups) - set(listed)) == [] and sorted(set(listed) - set(groups)) == [] and len(listed) == len(set(listed))
+    assert 15 <= len(sectors) <= 30
+
+
+def test_every_largecap_group_added_in_this_round_exists():
+    from mbi import paths, themes
+    groups = themes.parse_themes((paths.ROOT / "Indian_Micro_Sector_Themes.txt").read_text(encoding="utf-8"))
+    for name in ("PRIVATE BANKS", "PSU BANKS", "NBFC - LENDING", "PHARMACEUTICALS - FORMULATIONS", "IT SERVICES & HARDWARE", "AUTO OEMS - VEHICLE MAKERS", "STEEL - PRIMARY & PRODUCTS"):
+        assert len(groups[name]) >= 3
+    assert "HDFCBANK" in groups["PRIVATE BANKS"] and "SBIN" in groups["PSU BANKS"]

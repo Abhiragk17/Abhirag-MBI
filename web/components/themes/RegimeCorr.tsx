@@ -32,7 +32,7 @@ export function RegimePanel({ regime, dark }: { regime: RegimeData | null; dark:
       <thead className="border-b border-line text-left text-ink-2"><tr><Th>Group</Th><Th right>Avg excess / day</Th><Th right>Beat market</Th><Th right>Days</Th></tr></thead>
       <tbody>{items.map((r) => (
         <tr key={r.slug} className="border-b border-line/60">
-          <td className="py-1 pr-3"><Link href={groupHref(r.slug)} className="hover:underline">{r.name}</Link></td>
+          <td className="py-1 pr-3"><Link href={groupHref(r.slug)} target="_blank" rel="noopener" className="hover:underline">{r.name}</Link></td>
           <td className="py-1 pr-3 text-right tabular" style={{ color: (r.c!.avg_bps as number) >= 0 ? "var(--good-text)" : "var(--critical)" }}>{(r.c!.avg_bps as number) > 0 ? "+" : ""}{(r.c!.avg_bps as number).toFixed(0)} bp</td>
           <td className="py-1 pr-3 text-right tabular">{r.c!.hit == null ? "–" : `${r.c!.hit}%`}</td>
           <td className="py-1 pr-3 text-right tabular text-ink-2">{r.c!.n}</td>
@@ -62,7 +62,7 @@ export function RegimePanel({ regime, dark }: { regime: RegimeData | null; dark:
                 const full = regime.rows.find((x) => x.slug === r.slug);
                 return (
                   <tr key={r.slug} className="border-b border-line/60">
-                    <td className="py-1 pr-3"><Link href={groupHref(r.slug)} className="hover:underline">{r.name}</Link></td>
+                    <td className="py-1 pr-3"><Link href={groupHref(r.slug)} target="_blank" rel="noopener" className="hover:underline">{r.name}</Link></td>
                     {states.map((st) => {
                       const c = full?.[st] as Cell | undefined;
                       const v = c?.avg_bps ?? null;
@@ -128,7 +128,7 @@ export function CorrelationPanel({ corr, t }: { corr: CorrData | null; t: ChartT
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   {([["Moves most like it", related.most], ["Moves least like it", related.least]] as const).map(([title, items]) => (
                     <div key={title}><h4 className="mb-1 font-semibold text-ink-2">{title}</h4>
-                      <ul className="space-y-1">{items.map((x) => <li key={x.slug} className="flex items-center gap-1"><Link href={groupHref(x.slug)} className="min-w-0 flex-1 truncate hover:underline" title={x.name}>{x.name}</Link><b className="tabular">{x.v.toFixed(2)}</b></li>)}</ul>
+                      <ul className="space-y-1">{items.map((x) => <li key={x.slug} className="flex items-center gap-1"><Link href={groupHref(x.slug)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate hover:underline" title={x.name}>{x.name}</Link><b className="tabular">{x.v.toFixed(2)}</b></li>)}</ul>
                     </div>
                   ))}
                 </div>

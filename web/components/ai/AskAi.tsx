@@ -1,5 +1,6 @@
 "use client";
 
+import { Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/components/AppShell";
@@ -33,7 +34,7 @@ export function AskAi() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
       else if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
@@ -59,19 +60,19 @@ export function AskAi() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Ask AI (Ctrl or Cmd + K)" aria-expanded={open}
-        className="fixed bottom-4 right-4 z-40 flex h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-page shadow-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <span aria-hidden>✦</span> Ask AI <kbd className="hidden rounded bg-page/20 px-1 text-[10px] sm:inline">⌘K</kbd>
+        className="fixed bottom-4 right-4 z-40 flex h-10 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <Sparkles aria-hidden className="h-4 w-4" /> Ask AI <kbd className="hidden rounded bg-page/20 px-1 text-[10px] sm:inline">⌘K</kbd>
       </button>
       {open ? (
         <aside role="dialog" aria-label="Ask AI" className="fixed bottom-0 right-0 top-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-surface shadow-2xl">
           <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
             <div>
-              <h2 className="text-sm font-semibold"><span aria-hidden className="text-accent">✦</span> Ask AI</h2>
-              <p className="mt-0.5 text-[11px] text-muted">Knows you are on <b className="text-ink-2">{pathname}</b>. Answers come from this app&apos;s data only.</p>
+              <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles aria-hidden className="h-4 w-4 text-accent" /> Ask AI</h2>
+              <p className="mt-0.5 text-[11px] text-muted">Knows you are on <b className="text-ink-2">{pathname}</b>. Answers combine this app&apos;s data with recent web news.</p>
             </div>
             <div className="flex gap-1">
               {msgs.length ? <Button size="sm" variant="ghost" onClick={() => { reset(); setMsgs([]); }}>Clear</Button> : null}
-              <Button size="sm" variant="ghost" onClick={() => setOpen(false)} aria-label="Close">✕</Button>
+              <Button size="sm" variant="ghost" onClick={() => setOpen(false)} aria-label="Close"><X aria-hidden className="h-4 w-4" /></Button>
             </div>
           </div>
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">

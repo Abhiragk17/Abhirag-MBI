@@ -4,16 +4,17 @@ import type { GlossaryKey } from "@/lib/glossary";
 import { InfoTip } from "./info";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-lg border border-line bg-surface", className)} {...props} />;
+  return <div className={cn("rounded-xl border border-line bg-surface shadow-card", className)} {...props} />;
 }
 
 export function CardHeader({
-  title, subtitle, actions, info, className,
-}: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; info?: GlossaryKey; className?: string }) {
+  title, subtitle, actions, info, className, page = false,
+}: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; info?: GlossaryKey; className?: string; /** This header names the page: render it as the h1. */ page?: boolean }) {
+  const H = page ? "h1" : "h2";
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-2 px-4 pt-3", className)}>
       <div className="min-w-0">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">{title}{info ? <InfoTip k={info} /> : null}</h2>
+        <H className={cn("flex items-center gap-1.5 font-semibold text-ink", page ? "text-lg tracking-tight" : "text-sm")}>{title}{info ? <InfoTip k={info} /> : null}</H>
         {subtitle ? <p className="mt-0.5 text-xs text-ink-2">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

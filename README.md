@@ -26,7 +26,10 @@ use to try the UI. The command refuses to touch an archive that holds real data.
 | `recompute [--from] [--to] [--states-only]` | Rebuilds the indicators from the archive, offline |
 | `universe --refresh [--nanocap-only] [--amfi-file X]` / `--diff [A] [B]` (`seed` allowed) / `--show` | Builds, compares or shows universe versions |
 | `themes` | Group analytics from `Indian_Micro_Sector_Themes.txt`: leaderboard, rotation (RRG), movers, alerts, digest. Also runs at the end of `daily`. Writes `data/themes/` |
-| `screener` | Technical screener table: 212 indicators per stock (highs/lows, moving averages, crossovers, RSI/MACD/ADX, VSTOP, relative strength, volume, patterns). Also runs at the end of `daily`. Writes `data/screener/screener_latest.json` |
+| `screener` | Technical screener table: 287 indicators per stock (highs/lows, moving averages, crossovers, RSI/MACD/ADX, VSTOP, relative strength, volume, patterns). Also runs at the end of `daily`. Writes `data/screener/screener_latest.json` |
+| `delivery [--from D]` | NSE delivery % and VWAP archive; feeds the accumulation score (stock page, Scanner, Themes, Dashboard). Also runs in `daily`. Writes `data/delivery/` |
+| `securities [--from D] [--all]` | Market cap, free float, NSE sector / industry and the price band, ASM, GSM and trade-for-trade archive. Also runs in `daily`. Writes `data/securities/` |
+| `fno [--from D] [--build [--full]]` | Futures and options bhavcopy, participant OI, MWPL and ban list; build-up, option chain, IV and the `/fno` pages. `--build` re-analyses offline. Also runs in `daily`. Writes `data/fno/` |
 | `consolidate` | Rebuilds `data/prices/prices_all.parquet` |
 | `compare --date A --date B [--ema 20]` | Prints two days side by side |
 | `export-stock SYM [--adjusted]`, `export-history`, `day-detail --date D`, `print-config`, `classify-preview --config F` | Helpers that the UI calls |
@@ -70,18 +73,22 @@ The page reads `data/screener/screener_latest.json`; filtering runs in the brows
 - "Last ... change / cross" fields count periods since the event, and 1 means it happened on the latest bar.
 - Weekly and monthly indicators are built from the daily bars; the unfinished current week or month is the latest bar.
 - The archive is short (about two years): 3Y and 5Y fields stay empty, "all-time" means since the archive starts, and ADX 12M needs about 25 months.
-- There is no index data. Nifty 50 / Nifty 500 are replaced by equal-weight proxies built from the archive (Largecap bucket, whole market). "Industry" uses your theme groups.
+- Benchmarks: real NSE Nifty 50 and Nifty 500 (`alpha_n50_*`, `crs_n500_*` and so on, from the index archive) plus the older equal-weight proxies (Largecap bucket, whole market), kept so saved scans still work. "Industry" uses your theme group, or the stock's NSE industry when it has none.
 - Custom fields beyond the term list: RS rating (1-99), trend-template score, Bollinger squeeze, NR7, inside bar, range contraction, volume dry-up, up/down volume, extension in ATRs, pullback to EMA20.
 
 ## Themes & sector rotation
 
-`/themes` ranks the 112 groups in `Indian_Micro_Sector_Themes.txt` (override with `data/config/themes.txt`).
+`/themes` ranks the 137 groups in `Indian_Micro_Sector_Themes.txt` (override with `data/config/themes.txt`), including large-cap groups (private and PSU banks, NBFCs, pharma, IT services, auto OEMs, steel, oil and gas and more). `Indian_Theme_Sectors.json` rolls them up into 23 sectors (override with `data/config/theme_sectors.json`); the **Sectors** tab ranks sectors and drills into their groups. A **Benchmark** picker on the page chooses what relative strength is measured against: all theme stocks (default), the top-1000 universe, or one market-cap bucket.
 Each group is an equal-weight index of its liquid stocks; relative strength is measured against all theme stocks.
 Views: leaderboard and heatmap, rotation graph (RRG, with a time slider), top group and stock movers, a stock explorer
 (leaders and laggards inside each group), emerging and fading themes, breadth thrusts, a daily digest, a TradingView-style
 watchlist export, the groups that work in each market state, and group correlation. `/themes/<group>` has the detail page.
 Everything is editable on the Config page (thresholds, score weights, aliases, the group list), stored in `data/config/theme_config.json` and `data/config/themes.txt`.
 Full explanation: [explanations/themes and sector rotation.md](explanations/themes%20and%20sector%20rotation.md).
+
+## Delivery, surveillance and F&O
+
+`python -m mbi delivery`, `securities` and `fno` (each with `--from 2025-01-01` for history) add NSE delivery %, market cap / free float, price bands and ASM / GSM / trade-for-trade status, and the full futures and options archive. They are display extras: a failure never fails the breadth job. The accumulation score appears on stock pages, in the Scanner and in the Themes leaderboard; `/fno` is the derivatives dashboard. ASM has no history on NSE, so it is recorded from the day the job first runs. Full explanation: [delivery size and surveillance.md](explanations/delivery%20size%20and%20surveillance.md) and [futures and options.md](explanations/futures%20and%20options.md).
 
 ## AI insights (Claude Agent SDK)
 

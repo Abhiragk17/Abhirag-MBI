@@ -18,7 +18,8 @@ const QUAD_HINT: Record<Quadrant, string> = {
 };
 const short = (n: string) => (n.length > 22 ? `${n.slice(0, 21)}…` : n);
 
-export function RotationGraph({ rrg, t }: { rrg: RrgData; t: ChartTokens }) {
+/** `href` builds a click-through link per entry; return null for entries that have no page (sectors). */
+export function RotationGraph({ rrg, t, href = groupHref }: { rrg: RrgData; t: ChartTokens; href?: (slug: string) => string | null }) {
   const router = useRouter();
   const last = rrg.dates.length - 1;
   const [asof, setAsof] = useState(last);
@@ -93,8 +94,8 @@ export function RotationGraph({ rrg, t }: { rrg: RrgData; t: ChartTokens }) {
     return {
       ...baseOption(t),
       grid: { left: 56, right: 28, top: 14, bottom: 48 },
-      xAxis: { type: "value", min: xmin, max: xmax, name: "← weaker than market     RS-Ratio     stronger →", nameLocation: "middle", nameGap: 30, nameTextStyle: { color: t.muted, fontSize: 11 }, axisLabel: { color: t.muted, fontSize: 11 }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
-      yAxis: { type: "value", min: ymin, max: ymax, name: "← losing     RS-Momentum     gaining →", nameLocation: "middle", nameGap: 40, nameTextStyle: { color: t.muted, fontSize: 11 }, axisLabel: { color: t.muted, fontSize: 11 }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
+      xAxis: { type: "value", min: xmin, max: xmax, name: "← weaker than market     RS-Ratio     stronger →", nameLocation: "middle", nameGap: 30, nameTextStyle: { color: t.muted, fontSize: 11 }, axisLabel: { color: t.muted, fontSize: 11, showMinLabel: false, showMaxLabel: false }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
+      yAxis: { type: "value", min: ymin, max: ymax, name: "← losing     RS-Momentum     gaining →", nameLocation: "middle", nameGap: 40, nameTextStyle: { color: t.muted, fontSize: 11 }, axisLabel: { color: t.muted, fontSize: 11, showMinLabel: false, showMaxLabel: false }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
       tooltip: {
         ...baseOption(t).tooltip, trigger: "item",
         formatter: (p: unknown) => {
@@ -153,7 +154,7 @@ export function RotationGraph({ rrg, t }: { rrg: RrgData; t: ChartTokens }) {
           </span>
         </div>
         <EChart option={option} height={600} ariaLabel="Relative rotation graph of thematic groups"
-          onEvents={{ click: ((p: { seriesName?: string }) => { const s = series.find((x) => x.name === p.seriesName); if (s) router.push(groupHref(s.slug)); }) as never }} />
+          onEvents={{ click: ((p: { seriesName?: string }) => { const s = series.find((x) => x.name === p.seriesName); const h = s ? href(s.slug) : null; if (h) router.push(h); }) as never }} />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {QUADRANTS.map((q) => (
             <div key={q} className="rounded-md border border-line p-2.5" style={{ borderTopColor: QUAD_COLOR[q], borderTopWidth: 3 }}>
@@ -164,7 +165,7 @@ export function RotationGraph({ rrg, t }: { rrg: RrgData; t: ChartTokens }) {
               <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
                 {byQ[q].length ? byQ[q].map((s) => (
                   <li key={s.name} className="flex items-center justify-between gap-2" onMouseEnter={() => setFocus(s.name)} onMouseLeave={() => setFocus("")}>
-                    <Link href={groupHref(s.slug)} className="min-w-0 truncate hover:underline" title={s.name}>{s.name}</Link>
+                    {href(s.slug) ? <Link href={href(s.slug)!} target="_blank" rel="noopener" className="min-w-0 truncate hover:underline" title={s.name}>{s.name}</Link> : <span className="min-w-0 truncate" title={s.name}>{s.name}</span>}
                     <span className="tabular text-muted">{s.score?.toFixed(0) ?? "–"}</span>
                   </li>
                 )) : <li className="text-muted">none shown</li>}

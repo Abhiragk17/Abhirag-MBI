@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { SymbolLink } from "@/components/stock/StockPreview";
+import { StarButton } from "@/components/stock/StarButton";
 import { BUCKET_LABEL } from "@/lib/states";
 import { downloadCsv, fmtInt, fmtNum } from "@/lib/format";
 import type { Bucket, DayStatus, StockRow } from "@/lib/types";
@@ -78,6 +79,7 @@ export default function StocksPage() {
     });
   }, [rows, bucket, q, show, sort]);
 
+  const symbols = useMemo(() => view.map((r) => r.symbol), [view]);
   const th = (key: SortKey, label: string, right = false, info?: GlossaryKey) => (
     <th className={cn("cursor-pointer select-none py-1.5 pr-3 font-medium hover:text-ink", right && "text-right")}
       tabIndex={0}
@@ -95,9 +97,10 @@ export default function StocksPage() {
   return (
     <Card>
       <CardHeader
+        page
         title="Stocks"
         info="stocks_table"
-        subtitle={`Per-stock inputs for ${date || "–"}. rel_vol = volume ÷ 20-session average (before today). Above/below uses split-adjusted closes.`}
+        subtitle={`Per-stock inputs for ${date || "–"}. Rel. volume = volume ÷ 20-session average (before today). Above/below uses split-adjusted closes.`}
         actions={
           <>
             <select aria-label="Session" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 rounded-md border border-line bg-surface px-2 text-xs tabular">
@@ -128,13 +131,13 @@ export default function StocksPage() {
         ) : (
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-sm tabular">
-              <thead className="sticky top-0 bg-surface text-left text-xs text-muted">
+              <thead className="sticky top-0 z-10 bg-surface text-left text-xs text-muted">
                 <tr className="border-b border-line">
                   {th("symbol", "Symbol")}
                   {th("bucket", "Bucket", false, "buckets")}
                   {th("close", "Close", true, "close_adj")}
                   {th("volume", "Volume", true)}
-                  {th("rel_vol", "rel_vol", true, "rel_vol")}
+                  {th("rel_vol", "Rel. volume", true, "rel_vol")}
                   {th("above", "EMA 10 · 20 · 50", false, "ema_flags")}
                   <th className="py-1.5 pr-3 font-medium"><span className="inline-flex items-center gap-1">Status <InfoTip k="stock_status" /></span></th>
                   <th className="py-1.5 font-medium"><span className="inline-flex items-center gap-1">Archive <InfoTip k="archive" /></span></th>
@@ -142,8 +145,8 @@ export default function StocksPage() {
               </thead>
               <tbody>
                 {view.map((r) => (
-                  <tr key={r.symbol} className={cn("border-b border-line/60", !r.valid && "text-ink-2")}>
-                    <td className="py-1 pr-3 font-medium"><Link className="hover:underline" href={`/stocks/${encodeURIComponent(r.symbol)}?ema=${ema}`}>{r.symbol}</Link></td>
+                  <tr key={r.symbol} className={cn("border-b border-line/60 hover:bg-surface-2", !r.valid && "text-ink-2")}>
+                    <td className="whitespace-nowrap py-1 pr-3 font-medium"><StarButton symbol={r.symbol} className="mr-0.5 text-sm" /><SymbolLink symbol={r.symbol} list={symbols} /></td>
                     <td className="py-1 pr-3 text-xs">{BUCKET_LABEL[r.bucket] ?? r.bucket}</td>
                     <td className="py-1 pr-3 text-right">{fmtNum(r.close)}{r.adj_factor && r.adj_factor !== 1 ? <span className="ml-1 text-[10px] text-muted" title="split-adjusted factor">÷{r.adj_factor}</span> : null}</td>
                     <td className="py-1 pr-3 text-right">{fmtInt(r.volume)}</td>

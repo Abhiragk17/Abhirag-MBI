@@ -10,25 +10,34 @@ import { AskScan, type AiScanResult } from "@/components/ai/AskScan";
 import { FieldPicker } from "@/components/scanner/FieldPicker";
 import { ConditionRow } from "@/components/scanner/ConditionRow";
 import { ResultsTable } from "@/components/scanner/ResultsTable";
+import { SubBar, SubTab } from "@/components/ui/subbar";
+import { ChartGrid, GRID_COLS, GRID_RANGES, type GridItem } from "@/components/stock/ChartGrid";
 import { downloadCsv } from "@/lib/format";
+import { useWatchlists } from "@/lib/watchlist";
 import {
-  BUCKET_ORDER, DEFAULT_COLUMNS, PRESETS, blankCondition, emptyScan, fmtCell, indexData, isActive, loadSaved, runScan, storeSaved,
-  type Condition, type Saved, type Scan, type ScreenerData,
+  BUCKET_ORDER, COLUMN_VIEWS, DEFAULT_COLUMNS, LS_SCAN, PRESETS, blankCondition, defaultDir, describeCondition, emptyScan, fmtCell, indexData, isActive, loadSaved, runScan, sortHits, storeSaved,
+  type Condition, type Saved, type Scan, type ScreenerData, type Sort,
 } from "@/lib/screener";
 import { BUCKET_LABEL } from "@/lib/states";
 import type { Bucket } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const LS_SCAN = "mbi.scan.current", LS_COLS = "mbi.scan.columns";
+const LS_COLS = "mbi.scan.columns", LS_VIEW = "mbi.scan.view";
 const sel = "h-8 rounded-md border border-line bg-surface px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 export default function ScannerPage() {
-  const { ema, dataVersion, runJob, status } = useApp();
+  const { dataVersion, runJob, status } = useApp();
+  const wl = useWatchlists();
+  const [tab, setTab] = useState<string>("mine");
+  const [filtersOpen, setFiltersOpen] = useState<boolean | null>(null); // null = open only while there are no conditions
+  const [gridCols, setGridCols] = useState(3);
+  const [gridN, setGridN] = useState(120);
+  const [added, setAdded] = useState<string | null>(null);
   const [data, setData] = useState<ScreenerData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scan, setScan] = useState<Scan>(emptyScan);
   const [columns, setColumns] = useState<string[]>(DEFAULT_COLUMNS);
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "rs_rating", dir: -1 });
+  const [sort, setSort] = useState<Sort>({ key: "rs_rating", dir: -1 });
   const [saved, setSaved] = useState<Saved[]>([]);
   const [name, setName] = useState("");
   const [presetNote, setPresetNote] = useState<string | null>(null);
@@ -41,14 +50,19 @@ export default function ScannerPage() {
       if (s?.conditions && s?.universe) setScan(s);
       const c = JSON.parse(localStorage.getItem(LS_COLS) ?? "null");
       if (Array.isArray(c) && c.length) setColumns(c);
+      const v = JSON.parse(localStorage.getItem(LS_VIEW) ?? "null");
+      if (v?.tab === "mine" || v?.tab === "charts" || COLUMN_VIEWS.some((c) => c.id === v?.tab)) setTab(v.tab);
+      else if (v?.view === "charts") setTab("charts");
+      if (GRID_COLS.includes(v?.cols)) setGridCols(v.cols);
+      if (GRID_RANGES.some((r) => r.value === v?.n)) setGridN(v.n);
     } catch { /* storage unavailable */ }
     setSaved(loadSaved());
     setHydrated(true);
   }, []);
   useEffect(() => {
     if (!hydrated) return;
-    try { localStorage.setItem(LS_SCAN, JSON.stringify(scan)); localStorage.setItem(LS_COLS, JSON.stringify(columns)); } catch { /* storage unavailable */ }
-  }, [scan, columns, hydrated]);
+    try { localStorage.setItem(LS_SCAN, JSON.stringify(scan)); localStorage.setItem(LS_COLS, JSON.stringify(columns)); localStorage.setItem(LS_VIEW, JSON.stringify({ tab, cols: gridCols, n: gridN })); } catch { /* storage unavailable */ }
+  }, [scan, columns, tab, gridCols, gridN, hydrated]);
 
   useEffect(() => {
     let live = true;
@@ -70,6 +84,24 @@ export default function ScannerPage() {
     const extra = scan.conditions.flatMap((c) => [c.field, c.vsField ?? ""]).filter((k) => k && ix.field[k] && !columns.includes(k));
     return [...columns, ...Array.from(new Set(extra))];
   }, [columns, scan.conditions, ix]);
+
+  const tableCols = useMemo(() => {
+    const v = COLUMN_VIEWS.find((c) => c.id === tab);
+    if (!ix || !v) return shownCols;
+    const base = v.keys.filter((k) => ix.field[k]);
+    const extra = scan.conditions.flatMap((c) => [c.field, c.vsField ?? ""]).filter((k) => k && ix.field[k] && !base.includes(k));
+    return [...base, ...Array.from(new Set(extra))];
+  }, [tab, ix, shownCols, scan.conditions]);
+  const sortedHits = useMemo(() => (data && ix ? sortHits(data, ix, hits, sort) : []), [data, ix, hits, sort]);
+  const gridItems = useMemo<GridItem[]>(() => {
+    if (!data || !ix || tab !== "charts") return [];
+    const f = ix.field[sort.key];
+    return sortedHits.map((i) => {
+      const r = data.rows[i], v = r[ix.col[sort.key]];
+      return { symbol: r[ix.col.symbol] as string, sub: r[ix.col.group] as string | null, change: r[ix.col.ret_1d] as number | null,
+        badge: f && sort.key !== "symbol" && sort.key !== "ret_1d" && v != null ? `${f.label} ${fmtCell(f, v)}` : null };
+    });
+  }, [data, ix, sortedHits, sort, tab]);
 
   useAiContext(`Scanner page with ${scan.conditions.length} condition(s) (match ${scan.match}) and ${hits.length} matching stocks.`);
 
@@ -98,12 +130,13 @@ export default function ScannerPage() {
 
   const patch = (id: string, p: Partial<Condition>) => setScan((s) => ({ ...s, conditions: s.conditions.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
   const activeN = scan.conditions.filter((c) => isActive(c, ix)).length;
+  const open = filtersOpen ?? activeN === 0;
   const u = scan.universe;
   const setU = (p: Partial<Scan["universe"]>) => setScan((s) => ({ ...s, universe: { ...s.universe, ...p } }));
   const rowObjects = hits.map((i) => {
     const r = data.rows[i];
     const o: Record<string, unknown> = { symbol: r[ix.col.symbol], bucket: r[ix.col.bucket], group: r[ix.col.group] };
-    shownCols.forEach((k) => { o[ix.field[k]?.label ?? k] = r[ix.col[k]]; });
+    tableCols.forEach((k) => { o[ix.field[k]?.label ?? k] = r[ix.col[k]]; });
     return o;
   });
 
@@ -118,18 +151,23 @@ export default function ScannerPage() {
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader
+          page
           title="Scanner"
           subtitle={`${data.n_stocks} stocks · technical data as of ${data.date} · ${data.fields.length} fields · ${data.n_sessions} sessions of history (since ${data.archive_start})`}
           actions={
             <>
+              <Button size="sm" variant={open ? "default" : "outline"} aria-expanded={open} onClick={() => setFiltersOpen(!open)}>{open ? "Show results" : "Edit filters"}</Button>
               <Button size="sm" variant="outline" onClick={() => runJob("screener")} disabled={!!status?.job?.running} title="Runs python -m mbi screener">Rebuild data</Button>
             </>
           }
         />
         <CardBody>
+          {open ? (
+            <>
           <AskScan onApply={(r: AiScanResult) => {
             setScan(r.scan);
             setColumns((c) => [...c, ...r.columns.filter((k) => !c.includes(k))]);
+            setFiltersOpen(false);
             setPresetNote(`AI: ${r.summary}${r.problems.length ? ` (ignored: ${r.problems.join("; ")})` : ""}`);
           }} />
           <div className="mb-3">
@@ -137,7 +175,7 @@ export default function ScannerPage() {
             <div className="flex flex-wrap gap-1.5">
               {PRESETS.map((p) => (
                 <button key={p.id} type="button" title={p.desc}
-                  onClick={() => { setScan((s) => ({ ...s, match: p.match ?? "all", conditions: p.build() })); setPresetNote(`${p.label}: ${p.desc}`); }}
+                  onClick={() => { setScan((s) => ({ ...s, match: p.match ?? "all", conditions: p.build() })); setFiltersOpen(false); setPresetNote(`${p.label}: ${p.desc}`); }}
                   className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   {p.label}
                 </button>
@@ -196,7 +234,7 @@ export default function ScannerPage() {
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs">
             <span className="font-medium text-ink-2">Saved scans</span>
             <select aria-label="Load a saved scan" value="" className={sel}
-              onChange={(e) => { const s = saved.find((x) => x.name === e.target.value); if (s) { setScan(s.scan); setColumns(s.columns); setPresetNote(null); } }}>
+              onChange={(e) => { const s = saved.find((x) => x.name === e.target.value); if (s) { setScan(s.scan); setColumns(s.columns); setFiltersOpen(false); setPresetNote(null); } }}>
               <option value="">{saved.length ? "Load…" : "None yet"}</option>
               {saved.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
             </select>
@@ -212,34 +250,85 @@ export default function ScannerPage() {
             ) : null}
             <span className="text-muted">Saved in this browser.</span>
           </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1" title="Universe">
+                {u.buckets.length ? u.buckets.map((b) => BUCKET_LABEL[b as Bucket] ?? b).join(", ") : "All buckets"}
+                {u.group ? ` · ${u.group}` : ""}{u.minTv ? ` · traded ≥ ₹${u.minTv} Cr` : ""}
+              </span>
+              {activeN === 0 ? <span className="text-muted">No conditions: every stock in the universe is listed.</span> : (
+                <>
+                  <span className="text-muted">{scan.match === "all" ? "all of" : "any of"}</span>
+                  {scan.conditions.filter((c) => isActive(c, ix)).map((c) => (
+                    <span key={c.id} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1">
+                      {describeCondition(c, ix)}
+                      <button type="button" aria-label={`Remove filter ${describeCondition(c, ix)}`} className="text-muted hover:text-ink"
+                        onClick={() => setScan((x) => ({ ...x, conditions: x.conditions.filter((y) => y.id !== c.id) }))}>×</button>
+                    </span>
+                  ))}
+                </>
+              )}
+              {presetNote ? <span className="basis-full text-ink-2">{presetNote}</span> : null}
+            </div>
+          )}
         </CardBody>
       </Card>
 
       {explainSummary ? <AiInsight title="AI read of these matches" kind="scan" params={{ summary: explainSummary }} deps={[explainSummary]} cta="Explain matches" /> : null}
 
+      <SubBar
+        actions={
+          <>
+            <span className="tabular text-xs text-ink-2">{hits.length} stock{hits.length === 1 ? "" : "s"} match</span>
+            <Button size="sm" variant="outline" disabled={!hits.length} title={`Add every match to the watchlist “${wl.active}”`}
+              onClick={() => { const n = wl.add(sortedHits.map((i) => data.rows[i][ix.col.symbol] as string)); setAdded(`${n} added to “${wl.active}”`); setTimeout(() => setAdded(null), 3000); }}>
+              ★ Add all
+            </Button>
+            {added ? <span role="status" className="text-xs text-ink-2">{added}</span> : null}
+            <Button size="sm" variant="ghost" onClick={() => downloadCsv(`scan_${data.date}.csv`, rowObjects)}>CSV</Button>
+          </>
+        }>
+        <div role="tablist" aria-label="Results view" className="flex">
+          <SubTab active={tab === "mine"} onClick={() => setTab("mine")}>My columns</SubTab>
+          {COLUMN_VIEWS.map((v) => <SubTab key={v.id} active={tab === v.id} onClick={() => setTab(v.id)}>{v.label}</SubTab>)}
+          <SubTab active={tab === "charts"} onClick={() => setTab("charts")}>Charts</SubTab>
+        </div>
+      </SubBar>
+
       <Card>
-        <CardHeader
-          title={`${hits.length} stock${hits.length === 1 ? "" : "s"} match`}
-          subtitle={`${activeN} active condition${activeN === 1 ? "" : "s"} · ${scan.match === "all" ? "all must match" : "any can match"} · click a symbol for its chart`}
-          actions={
-            <>
-              <FieldPicker className="w-44" fields={data.fields} value={null} label="Add a column" placeholder="+ Add column"
-                onChange={(k) => setColumns((c) => (c.includes(k) ? c : [...c, k]))} />
-              <Button size="sm" variant="ghost" onClick={() => setColumns(DEFAULT_COLUMNS)}>Reset columns</Button>
-              <Button size="sm" variant="ghost" onClick={() => downloadCsv(`scan_${data.date}.csv`, rowObjects)}>CSV</Button>
-            </>
-          }
-        />
         <CardBody>
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {columns.map((k) => (
-              <span key={k} className="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-0.5 text-[11px]">
-                {ix.field[k]?.label ?? k}
-                <button type="button" aria-label={`Remove column ${ix.field[k]?.label ?? k}`} className="text-muted hover:text-ink" onClick={() => setColumns((c) => c.filter((x) => x !== k))}>×</button>
-              </span>
-            ))}
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+            {tab === "mine" ? (
+              <>
+                {columns.map((k) => (
+                  <span key={k} className="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-0.5 text-[11px]">
+                    {ix.field[k]?.label ?? k}
+                    <button type="button" aria-label={`Remove column ${ix.field[k]?.label ?? k}`} className="text-muted hover:text-ink" onClick={() => setColumns((c) => c.filter((x) => x !== k))}>×</button>
+                  </span>
+                ))}
+                <FieldPicker className="w-44" fields={data.fields} value={null} label="Add a column" placeholder="+ Add column"
+                  onChange={(k) => setColumns((c) => (c.includes(k) ? c : [...c, k]))} />
+                <Button size="sm" variant="ghost" onClick={() => setColumns(DEFAULT_COLUMNS)}>Reset columns</Button>
+              </>
+            ) : tab === "charts" ? (
+              <>
+                <Segmented<number> label="Columns" value={gridCols} onChange={setGridCols} options={GRID_COLS.map((c) => ({ value: c, label: `${c} col` }))} />
+                <Segmented<number> label="Range" value={gridN} onChange={setGridN} options={GRID_RANGES} />
+                <select aria-label="Sort charts by" className={sel} value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: defaultDir(e.target.value) })}>
+                  <option value="symbol">Symbol</option>
+                  {tableCols.map((k) => <option key={k} value={k}>{ix.field[k]?.label ?? k}</option>)}
+                </select>
+                <Button size="sm" variant="ghost" aria-label="Reverse sort" onClick={() => setSort({ ...sort, dir: (-sort.dir) as 1 | -1 })}>{sort.dir === 1 ? "↑" : "↓"}</Button>
+              </>
+            ) : (
+              <span className="text-ink-2">Preset columns for this view. Pick “My columns” to choose your own.</span>
+            )}
+            <span className="ml-auto text-muted">click a symbol to preview · ⌘/Ctrl-click opens its chart</span>
           </div>
-          <ResultsTable data={data} ix={ix} hits={hits} columns={shownCols} sort={sort} setSort={setSort} ema={ema} />
+          {tab !== "charts"
+            ? <ResultsTable data={data} ix={ix} hits={hits} columns={tableCols} sort={sort} setSort={setSort} />
+            : hits.length ? <ChartGrid items={gridItems} cols={gridCols} n={gridN} /> : <p className="py-6 text-center text-sm text-muted">No stocks match. Loosen a condition or widen the universe.</p>}
           <p className="mt-3 text-[11px] text-muted">
             Benchmarks are equal-weight proxies built from this archive (no index data): Market = {data.bench.mkt?.members} stocks, Largecap = {data.bench.lc?.members} stocks.
             1M market return {fmtCell(undefined, data.bench.mkt?.returns["1m"] ?? null)}%.

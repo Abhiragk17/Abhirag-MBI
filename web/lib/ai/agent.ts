@@ -1,6 +1,7 @@
 import "server-only";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { DATA_DIR } from "@/lib/server";
+import { WEB_ON } from "./prompts";
 import { ALL_TOOLS, MBI_SERVER, mbiServer } from "./tools";
 
 export type AiEvent =
@@ -11,11 +12,14 @@ export type AiEvent =
 
 export const AI_MODEL = process.env.MBI_AI_MODEL || "sonnet";
 
-interface RunOpts { system: string; prompt: string; maxTurns?: number; signal?: AbortSignal; schema?: Record<string, unknown> }
+interface RunOpts { system: string; prompt: string; maxTurns?: number; signal?: AbortSignal; schema?: Record<string, unknown>; web?: boolean }
 
-/** One Agent SDK run, locked down: no built-in tools (no files, shell or web), no project/user settings (so this repo's
- * CLAUDE.md and model routing do not leak in), nothing persisted to disk. Only the read-only mbi tools are available. */
-function start({ system, prompt, maxTurns = 8, signal, schema }: RunOpts) {
+/** One Agent SDK run, locked down: no files or shell, no project/user settings (so this repo's CLAUDE.md and model routing
+ * do not leak in), nothing persisted to disk. Only the read-only mbi tools and, unless MBI_AI_WEB=0, WebSearch (search
+ * snippets only: no page fetching) are available. */
+function start({ system, prompt, maxTurns, signal, schema, web }: RunOpts) {
+  const search = WEB_ON && !!web;
+  maxTurns ??= search ? 12 : 8;
   const abort = new AbortController();
   signal?.addEventListener("abort", () => abort.abort());
   return query({
@@ -24,9 +28,10 @@ function start({ system, prompt, maxTurns = 8, signal, schema }: RunOpts) {
       systemPrompt: system,
       model: AI_MODEL,
       cwd: DATA_DIR,
-      tools: [],
-      allowedTools: ALL_TOOLS,
+      tools: search ? ["WebSearch"] : [],
+      allowedTools: search ? [...ALL_TOOLS, "WebSearch"] : ALL_TOOLS,
       mcpServers: { [MBI_SERVER]: mbiServer },
+      strictMcpConfig: true,                       // the account's own connected apps (Gmail, Drive, …) must not leak in
       settingSources: [],
       persistSession: false,
       permissionMode: "dontAsk",

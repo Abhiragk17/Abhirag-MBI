@@ -10,13 +10,13 @@ import { MarketStateCard } from "@/components/MarketStateCard";
 import { StateStats } from "@/components/StateStats";
 import { DateRange } from "@/components/DateRange";
 import { CompareDays } from "@/components/CompareDays";
+import { HomePanels } from "@/components/dashboard/HomePanels";
+import { DeliveryTrend } from "@/components/dashboard/DeliveryTrend";
 import { KpiTile } from "@/components/charts/KpiTile";
 import { BucketToggles, VolumeRatioChart } from "@/components/charts/VolumeRatioChart";
 import { InfoTip, WithInfo } from "@/components/ui/info";
 import { EmaBreadthChart } from "@/components/charts/EmaBreadthChart";
 import { SmallMultiples } from "@/components/charts/SmallMultiples";
-import { Heatmap } from "@/components/charts/Heatmap";
-import { StateTimeline } from "@/components/charts/StateTimeline";
 import { StateMap } from "@/components/charts/StateMap";
 import { chartTokens, ZoomState } from "@/components/charts/EChart";
 import { BUCKET_LABEL } from "@/lib/states";
@@ -47,7 +47,6 @@ export default function Dashboard() {
   const [raw, setRaw] = useState(false);
   const [log, setLog] = useState(true);
   const [emaView, setEmaView] = useState<"single" | "multiples">("single");
-  const [heatMetric, setHeatMetric] = useState<"pct" | "vr">("pct");
   const [vrBuckets, setVrBucketsState] = useState<Bucket[]>(["ALL"]);
   useAiContext(`Dashboard: breadth for bucket ${bucket}, ${range} chart range, EMA${ema} lens.`);
 
@@ -117,8 +116,10 @@ export default function Dashboard() {
 
       <AiInsight title="AI market briefing" kind="market" params={{ ema }} deps={[ema]} cta="Generate briefing" />
 
+      <HomePanels />
+
       <div className="-mb-2 flex items-center gap-1.5 text-xs text-ink-2">
-        <WithInfo k="buckets">Buckets · click a tile to select it</WithInfo>
+        <WithInfo k="buckets">Market-cap buckets · % of stocks above EMA{ema} and volume ratio. Click a tile to select it.</WithInfo>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {ALL_BUCKETS.map((b) => (
@@ -183,48 +184,23 @@ export default function Dashboard() {
 
       <Card>
         <CardHeader
-          title={`Market situation timeline · EMA${ema}`}
-          info="timeline"
-          subtitle={`${raw ? "Raw" : "Confirmed"} state per bucket per day. Letter codes appear when zoomed to ≤ 70 sessions.`}
-          actions={<Button size="sm" variant="ghost" onClick={() => downloadCsv(`states_ema${ema}_${range}.csv`, zoomedRows(rows).map((r) => ({ date: r.date, bucket: r.bucket, state: r[`state_ema${ema}`], state_raw: r[`state_raw_ema${ema}`], rule: r[`rule_ema${ema}`], days_in_state: r[`days_in_state_ema${ema}`], p: r[`pct_ema${ema}`], vr: r.vol_ratio })))}>CSV</Button>}
+          title="State map · breadth against volume"
+          info="state_map"
+          subtitle={`Where each market-cap bucket sits today. Across: % of stocks above the EMA. Up: volume ratio. The shaded zones are the market states. Pick caps and EMAs below; ${range} range.`}
         />
         <CardBody>
-          <StateTimeline rows={rows} ema={ema} raw={raw} t={t} zoom={zoom} setZoom={setZoom} />
+          <StateMap rows={rows} ema={ema} t={t} cfg={cfg} csvName={`state_map_${range}.csv`} />
         </CardBody>
       </Card>
+
+      <DeliveryTrend />
 
       <Card>
-        <CardHeader
-          title="Heatmap · days × buckets"
-          info="heatmap"
-          subtitle={heatMetric === "pct" ? `Cells coloured by % above EMA${ema}.` : "Cells coloured by volume ratio (log scale, grey = 1.0)."}
-          actions={
-            <>
-              <Segmented<"pct" | "vr"> label="Heatmap metric" value={heatMetric} onChange={setHeatMetric} options={[{ value: "pct", label: `% > EMA${ema}` }, { value: "vr", label: "Volume ratio" }]} />
-              <Button size="sm" variant="ghost" onClick={() => downloadCsv(`heatmap_${heatMetric}_${range}.csv`, zoomedRows(rows).map((r) => ({ date: r.date, bucket: r.bucket, value: heatMetric === "pct" ? r[`pct_ema${ema}`] : r.vol_ratio })))}>CSV</Button>
-            </>
-          }
-        />
+        <CardHeader title={`State statistics · ${BUCKET_LABEL[bucket]}`} info="state_stats" subtitle={`${range} range · EMA${ema}`} actions={<BucketPicker value={bucket} onChange={setBucket} />} />
         <CardBody>
-          <Heatmap rows={rows} ema={ema} metric={heatMetric} t={t} zoom={zoom} setZoom={setZoom} />
+          <StateStats rows={zoomedRows(rows)} bucket={bucket} ema={ema} raw={raw} />
         </CardBody>
       </Card>
-
-      <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-        <Card>
-          <CardHeader title={`State map · ${BUCKET_LABEL[bucket]}`} info="state_map" subtitle={`VR vs % above EMA${ema}. Trail = last 10 sessions; slider replays history.`}
-            actions={<BucketPicker value={bucket} onChange={setBucket} />} />
-          <CardBody>
-            <StateMap rows={rows} bucket={bucket} ema={ema} t={t} cfg={cfg} />
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title={`State statistics · ${BUCKET_LABEL[bucket]}`} info="state_stats" subtitle={`${range} range · EMA${ema}`} />
-          <CardBody>
-            <StateStats rows={zoomedRows(rows)} bucket={bucket} ema={ema} raw={raw} />
-          </CardBody>
-        </Card>
-      </div>
 
       <Card>
         <CardHeader title="Compare days" info="compare_days" subtitle="Pick two sessions; differences are B − A." />

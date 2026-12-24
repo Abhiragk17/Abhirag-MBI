@@ -1,277 +1,245 @@
 {
-  "date": "2026-12-02",
-  "market_state": "LD",
+  "date": "2026-12-24",
+  "market_state": "BR",
   "leaders": [
     {
-      "name": "CRANES & MATERIAL HANDLING",
-      "slug": "cranes-material-handling",
-      "score": 97.9,
+      "name": "BEARINGS",
+      "slug": "bearings",
+      "score": 91.9,
       "quadrant": "Leading",
-      "ret_1M": 18.11,
-      "rel_3M": 16.05,
-      "pct_ema20": 100.0
+      "ret_1M": 9.59,
+      "rel_3M": 10.13,
+      "pct_ema20": 57.1
     },
     {
-      "name": "TEXTILES - SPINNING & YARN",
-      "slug": "textiles-spinning-yarn",
-      "score": 95.6,
+      "name": "API & BULK DRUGS",
+      "slug": "api-bulk-drugs",
+      "score": 91.6,
       "quadrant": "Leading",
-      "ret_1M": 17.3,
-      "rel_3M": 11.5,
-      "pct_ema20": 100.0
+      "ret_1M": 5.6,
+      "rel_3M": 5.01,
+      "pct_ema20": 69.2
     },
     {
-      "name": "TEXTILES - HOME & TECHNICAL",
-      "slug": "textiles-home-technical",
-      "score": 91.5,
+      "name": "DEFENCE - ELECTRONICS, DRONES & NEW AGE",
+      "slug": "defence-electronics-drones-new-age",
+      "score": 89.8,
       "quadrant": "Leading",
-      "ret_1M": 13.3,
-      "rel_3M": 26.13,
-      "pct_ema20": 77.8
-    },
-    {
-      "name": "DAIRY",
-      "slug": "dairy",
-      "score": 89.7,
-      "quadrant": "Leading",
-      "ret_1M": 15.03,
-      "rel_3M": 15.37,
-      "pct_ema20": 83.3
+      "ret_1M": 12.53,
+      "rel_3M": 10.96,
+      "pct_ema20": 63.6
     },
     {
       "name": "AEROSPACE & SPACE COMPONENTS",
       "slug": "aerospace-space-components",
-      "score": 88.5,
+      "score": 89.1,
       "quadrant": "Leading",
-      "ret_1M": 11.2,
-      "rel_3M": 12.43,
+      "ret_1M": 13.78,
+      "rel_3M": 14.5,
       "pct_ema20": 87.5
+    },
+    {
+      "name": "CDMO, CRO & CRAMS",
+      "slug": "cdmo-cro-crams",
+      "score": 88.8,
+      "quadrant": "Leading",
+      "ret_1M": 8.79,
+      "rel_3M": 11.31,
+      "pct_ema20": 66.7
     }
   ],
   "emerging": [
     {
-      "name": "AIR CONDITIONING & COOLING",
-      "slug": "air-conditioning-cooling",
+      "name": "FERROALLOYS & MINERALS",
+      "slug": "ferroalloys-minerals",
       "days_in_leading": 1,
       "from": "Improving",
-      "score": 58.0,
-      "ret_1M": 4.52,
-      "pct_ema20": 50.0
+      "score": 63.3,
+      "ret_1M": 0.86,
+      "pct_ema20": 62.5
     },
     {
-      "name": "LUBRICANTS & SPECIALTY OILS",
-      "slug": "lubricants-specialty-oils",
+      "name": "FERTILIZERS",
+      "slug": "fertilizers",
       "days_in_leading": 1,
+      "from": "Improving",
+      "score": 53.2,
+      "ret_1M": -0.7,
+      "pct_ema20": 18.2
+    },
+    {
+      "name": "FURNITURE & HOME DECOR",
+      "slug": "furniture-home-decor",
+      "days_in_leading": 3,
+      "from": "Improving",
+      "score": 71.6,
+      "ret_1M": 0.17,
+      "pct_ema20": 33.3
+    },
+    {
+      "name": "COMMERCIAL SERVICES & DISTRIBUTION",
+      "slug": "commercial-services-distribution",
+      "days_in_leading": 3,
       "from": "Lagging",
-      "score": 52.6,
+      "score": 63.1,
+      "ret_1M": 1.1,
+      "pct_ema20": 44.4
+    },
+    {
+      "name": "CREDIT RATING AGENCIES",
+      "slug": "credit-rating-agencies",
+      "days_in_leading": 4,
+      "from": "Improving",
+      "score": 68.9,
       "ret_1M": 3.48,
-      "pct_ema20": 50.0
-    },
-    {
-      "name": "SUGAR & ETHANOL",
-      "slug": "sugar-ethanol",
-      "days_in_leading": 2,
-      "from": "Improving",
-      "score": 81.5,
-      "ret_1M": 9.8,
-      "pct_ema20": 76.5
-    },
-    {
-      "name": "FOOTWEAR & LEATHER",
-      "slug": "footwear-leather",
-      "days_in_leading": 2,
-      "from": "Improving",
-      "score": 59.7,
-      "ret_1M": 6.18,
-      "pct_ema20": 50.0
-    },
-    {
-      "name": "INDUSTRIAL AUTOMATION & CONTROLS",
-      "slug": "industrial-automation-controls",
-      "days_in_leading": 2,
-      "from": "Improving",
-      "score": 58.1,
-      "ret_1M": 7.04,
-      "pct_ema20": 77.8
+      "pct_ema20": 33.3
     }
   ],
   "deteriorating": [
     {
-      "name": "WATCHES & EYEWEAR",
-      "slug": "watches-eyewear",
-      "now": "Weakening",
-      "left_leading_days_ago": 1,
-      "score": 78.3,
-      "ret_1M": 15.43
-    },
-    {
-      "name": "AIRLINES, AIRPORTS & TRAVEL SERVICES",
-      "slug": "airlines-airports-travel-services",
-      "now": "Weakening",
-      "left_leading_days_ago": 1,
-      "score": 71.5,
-      "ret_1M": 16.98
-    },
-    {
-      "name": "CEMENT & CEMENT PRODUCTS",
-      "slug": "cement-cement-products",
-      "now": "Weakening",
-      "left_leading_days_ago": 1,
-      "score": 49.2,
-      "ret_1M": 8.92
-    },
-    {
-      "name": "AUTO ANCILLARY - DRIVELINE & SYSTEMS",
-      "slug": "auto-ancillary-driveline-systems",
-      "now": "Weakening",
-      "left_leading_days_ago": 1,
-      "score": 59.9,
-      "ret_1M": 8.73
-    },
-    {
-      "name": "IT - ER&D AND NICHE SERVICES",
-      "slug": "it-er-d-and-niche-services",
+      "name": "AIR CONDITIONING & COOLING",
+      "slug": "air-conditioning-cooling",
       "now": "Lagging",
       "left_leading_days_ago": 1,
-      "score": 34.2,
-      "ret_1M": 1.83
+      "score": 32.1,
+      "ret_1M": -4.04
+    },
+    {
+      "name": "STATIONERY, TOYS & GIFTING",
+      "slug": "stationery-toys-gifting",
+      "now": "Weakening",
+      "left_leading_days_ago": 1,
+      "score": 63.5,
+      "ret_1M": -2.27
+    },
+    {
+      "name": "DAIRY",
+      "slug": "dairy",
+      "now": "Weakening",
+      "left_leading_days_ago": 1,
+      "score": 73.2,
+      "ret_1M": 2.0
+    },
+    {
+      "name": "EV, BATTERIES & CHARGING",
+      "slug": "ev-batteries-charging",
+      "now": "Weakening",
+      "left_leading_days_ago": 1,
+      "score": 63.5,
+      "ret_1M": 1.99
+    },
+    {
+      "name": "FOOTWEAR & LEATHER",
+      "slug": "footwear-leather",
+      "now": "Lagging",
+      "left_leading_days_ago": 1,
+      "score": 45.7,
+      "ret_1M": -0.78
     }
   ],
   "thrusts": [
     {
-      "name": "SUGAR & ETHANOL",
-      "slug": "sugar-ethanol",
-      "pct_ema20": 76.5,
-      "from": 0.0,
-      "rise": 76.5,
-      "n_eligible": 17
-    },
-    {
-      "name": "AEROSPACE & SPACE COMPONENTS",
-      "slug": "aerospace-space-components",
-      "pct_ema20": 87.5,
+      "name": "FERROALLOYS & MINERALS",
+      "slug": "ferroalloys-minerals",
+      "pct_ema20": 62.5,
       "from": 25.0,
-      "rise": 62.5,
+      "rise": 37.5,
       "n_eligible": 8
-    },
-    {
-      "name": "CNC MACHINES & MACHINE TOOLS",
-      "slug": "cnc-machines-machine-tools",
-      "pct_ema20": 66.7,
-      "from": 11.1,
-      "rise": 55.6,
-      "n_eligible": 9
-    },
-    {
-      "name": "INDUSTRIAL AUTOMATION & CONTROLS",
-      "slug": "industrial-automation-controls",
-      "pct_ema20": 77.8,
-      "from": 22.2,
-      "rise": 55.6,
-      "n_eligible": 9
-    },
-    {
-      "name": "OIL & GAS SERVICES & EQUIPMENT",
-      "slug": "oil-gas-services-equipment",
-      "pct_ema20": 75.0,
-      "from": 25.0,
-      "rise": 50.0,
-      "n_eligible": 4
     }
   ],
   "top_stocks": [
     {
-      "symbol": "ICIL",
-      "group": "TEXTILES - HOME & TECHNICAL",
-      "ret_1d": 0.08,
-      "ret_21d": 50.59,
-      "rs": 99.1
+      "symbol": "SAILIFE",
+      "group": "CDMO, CRO & CRAMS",
+      "ret_1d": 1.47,
+      "ret_21d": 25.08,
+      "rs": 98.1
     },
     {
-      "symbol": "FILATEX",
-      "group": "TEXTILES - HOME & TECHNICAL",
-      "ret_1d": -1.57,
-      "ret_21d": 31.26,
-      "rs": 98.5
+      "symbol": "LAURUSLABS",
+      "group": "API & BULK DRUGS",
+      "ret_1d": 1.2,
+      "ret_21d": 18.54,
+      "rs": 97.6
     },
     {
-      "symbol": "WELSPUNLIV",
-      "group": "TEXTILES - HOME & TECHNICAL",
-      "ret_1d": 2.03,
-      "ret_21d": 31.8,
-      "rs": 98.3
+      "symbol": "MENONBE",
+      "group": "BEARINGS",
+      "ret_1d": -2.74,
+      "ret_21d": 28.39,
+      "rs": 97.2
     },
     {
-      "symbol": "PARAGMILK",
-      "group": "DAIRY",
-      "ret_1d": -1.55,
-      "ret_21d": 43.3,
-      "rs": 96.8
+      "symbol": "PPLPHARMA",
+      "group": "CDMO, CRO & CRAMS",
+      "ret_1d": 0.04,
+      "ret_21d": 16.63,
+      "rs": 95.6
+    },
+    {
+      "symbol": "AKUMS",
+      "group": "CDMO, CRO & CRAMS",
+      "ret_1d": -0.32,
+      "ret_21d": 31.12,
+      "rs": 95.3
+    },
+    {
+      "symbol": "COHANCE",
+      "group": "CDMO, CRO & CRAMS",
+      "ret_1d": 0.16,
+      "ret_21d": 22.8,
+      "rs": 94.3
     },
     {
       "symbol": "UNIMECH",
       "group": "AEROSPACE & SPACE COMPONENTS",
-      "ret_1d": 3.24,
-      "ret_21d": 21.2,
-      "rs": 95.1
+      "ret_1d": -1.8,
+      "ret_21d": 16.17,
+      "rs": 93.5
     },
     {
-      "symbol": "SPORTKING",
-      "group": "TEXTILES - SPINNING & YARN",
-      "ret_1d": 1.08,
-      "ret_21d": 42.17,
-      "rs": 94.1
+      "symbol": "AARTIDRUGS",
+      "group": "API & BULK DRUGS",
+      "ret_1d": 1.13,
+      "ret_21d": 10.58,
+      "rs": 92.4
     },
     {
-      "symbol": "ACE",
-      "group": "CRANES & MATERIAL HANDLING",
-      "ret_1d": -1.61,
-      "ret_21d": 34.21,
-      "rs": 93.9
-    },
-    {
-      "symbol": "MILKYMIST",
-      "group": "DAIRY",
-      "ret_1d": 0.15,
-      "ret_21d": 18.33,
-      "rs": 93.9
+      "symbol": "KRISHNADEF",
+      "group": "DEFENCE - ELECTRONICS, DRONES & NEW AGE",
+      "ret_1d": -3.03,
+      "ret_21d": 28.1,
+      "rs": 92.2
     },
     {
       "symbol": "DYNAMATECH",
       "group": "AEROSPACE & SPACE COMPONENTS",
-      "ret_1d": 0.63,
-      "ret_21d": 27.41,
-      "rs": 93.9
-    },
-    {
-      "symbol": "BEML",
-      "group": "CRANES & MATERIAL HANDLING",
-      "ret_1d": -0.31,
-      "ret_21d": 19.73,
-      "rs": 90.4
+      "ret_1d": -2.26,
+      "ret_21d": 11.72,
+      "rs": 90.8
     }
   ],
   "worst_groups": [
     {
-      "name": "EDUCATION & EDTECH",
-      "slug": "education-edtech",
-      "score": 11.5,
-      "quadrant": "Lagging",
-      "ret_1M": -1.21
-    },
-    {
       "name": "CARBON BLACK & GRAPHITE",
       "slug": "carbon-black-graphite",
-      "score": 14.6,
+      "score": 12.7,
       "quadrant": "Lagging",
-      "ret_1M": -5.94
+      "ret_1M": -6.49
     },
     {
-      "name": "STAINLESS STEEL & SPECIAL ALLOYS",
-      "slug": "stainless-steel-special-alloys",
-      "score": 14.6,
+      "name": "SEMICONDUCTOR & ELECTRONIC COMPONENTS",
+      "slug": "semiconductor-electronic-components",
+      "score": 16.2,
       "quadrant": "Lagging",
-      "ret_1M": -1.08
+      "ret_1M": -14.45
+    },
+    {
+      "name": "PRE-ENGINEERED BUILDINGS & STRUCTURES",
+      "slug": "pre-engineered-buildings-structures",
+      "score": 16.9,
+      "quadrant": "Lagging",
+      "ret_1M": -6.25
     }
   ]
 }

@@ -51,7 +51,8 @@ export async function GET(_req: Request, { params }: { params: { symbol: string 
   const sym = decodeURIComponent(params.symbol).toUpperCase();
   if (!/^[A-Z0-9&\-_.]{1,30}$/.test(sym)) return NextResponse.json({ error: "bad symbol" }, { status: 400 });
 
-  const hit = cache.get(sym);
+  const isIndex = sym.startsWith("IDX_");  // index files change when `mbi indices` runs, so never serve them from this cache
+  const hit = isIndex ? undefined : cache.get(sym);
   if (hit && Date.now() - hit.at < TTL_MS) return NextResponse.json(hit.body);
 
   const py = await runPython(["export-stock", sym, "--adjusted"], 120_000);
@@ -77,6 +78,6 @@ export async function GET(_req: Request, { params }: { params: { symbol: string 
   const lastDate = String(rows.at(-1)?.date ?? "").slice(0, 10);
   const [snap, group] = await Promise.all([snapshot(sym, lastDate), groupOf(sym)]);
   const body = { symbol: sym, bucket: rows.at(-1)?.bucket ?? null, bars, events, snapshot: snap, group };
-  cache.set(sym, { at: Date.now(), body });
+  if (!isIndex) cache.set(sym, { at: Date.now(), body });
   return NextResponse.json(body);
 }

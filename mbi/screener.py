@@ -13,8 +13,10 @@ Conventions (shown in the UI as well)
   last session); the current, unfinished week or month is the latest bar.
 * The archive is short (about two years), so 3Y / 5Y fields stay empty until enough history exists,
   ATH means "highest since the archive starts", and monthly indicators need their full look-back.
-* Nifty 50 / Nifty 500 are not in the archive. The benchmarks are equal-weight proxies built from the
-  archive itself: ``lc`` = the Largecap bucket, ``mkt`` = every stock in the screen.
+* Benchmarks: ``n50`` / ``n500`` are NSE's own Nifty 50 / Nifty 500 (from the index archive, empty if it has no data for the
+  latest session). ``lc`` (Largecap bucket) and ``mkt`` (every stock in the screen) are equal-weight proxies built from the
+  archive itself and are kept so saved scans keep working.
+* "Return vs industry" compares a stock with its theme group, or with its NSE industry when it has no group (3+ peers needed).
 """
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import adjust, ingest, paths, store, themes
+from . import adjust, delivery, fno, indices, ingest, paths, securities, store, themes
 from .metrics import JUMP_HIGH, JUMP_LOW
 from .status import now_iso
 
@@ -55,6 +57,10 @@ G_RS = "Relative strength"
 G_VSTOP = "Volatility stops"
 G_VOL = "Volume technicals"
 G_CUSTOM = "Patterns & custom"
+G_PATTERN = "Gaps, bases & day counts"
+G_DELIV = "Delivery & accumulation"
+G_SEC = "Size, band & surveillance"
+G_FNO = "F&O"
 
 HL_WINDOWS: list[tuple[str, str, int | None]] = [   # key, label, sessions (None = whole archive)
     ("13w", "13W", 63), ("26w", "26W", 126), ("52w", "52W", 252), ("3y", "3Y", 756), ("5y", "5Y", 1260), ("ath", "All-time", None),
@@ -68,7 +74,10 @@ CRS_WINDOWS = [("25d", "25D", 25), ("50d", "50D", 50), ("26w", "26W", 130), ("52
 VSTOPS = [("d", 10, 2.0), ("d", 14, 2.0), ("d", 14, 2.5), ("w", 10, 2.0), ("w", 14, 2.0), ("w", 14, 2.5),
           ("m", 10, 2.0), ("m", 12, 2.0), ("m", 12, 2.5)]
 VOL_SMAS = (5, 10, 20, 50, 100, 200)
-BENCH = {"mkt": "Market (equal-weight)", "lc": "Largecap (equal-weight)"}
+BENCH = {"mkt": "Market (equal-weight)", "lc": "Largecap (equal-weight)", "n50": "Nifty 50 (NSE)", "n500": "Nifty 500 (NSE)"}
+REAL_BENCH = {"n50": "IDX_NIFTY50", "n500": "IDX_NIFTY500"}      # benchmark key -> key in the index archive
+GAP_MIN, GAP_LOOKBACK = 0.02, 30                                # a "gap" opens 2%+ above the previous close; looked for in the last 30 sessions
+BASE_MIN_DAYS = 10                                              # fewer sessions since the high is a pullback, not a base
 
 
 def _vs_key(tf: str, n: int, m: float) -> str:
@@ -165,8 +174,20 @@ def _register() -> None:
         for k, lab, _ in ALPHA_WINDOWS:
             _f(f"alpha_{b}_{k}", f"Return vs {bname} {lab}", G_RS, "pp", f"Stock's {lab} return minus the {bname} index's, in percentage points.")
     for k, lab, _ in ALPHA_WINDOWS:
-        _f(f"alpha_ind_{k}", f"Return vs industry {lab}", G_RS, "pp", f"Stock's {lab} return minus the average of its theme group. Positive = a leader within its group.")
+        _f(f"alpha_ind_{k}", f"Return vs industry {lab}", G_RS, "pp", f"Stock's {lab} return minus the average of its peers: its theme group, or its NSE industry when it has no group (3+ peers). Positive = a leader among its peers.")
     _f("rs_rating", "RS rating (1-99)", G_RS, "1-99", "Percentile rank of a weighted 3M/6M/9M/12M return against all stocks in the screen (IBD-style). 80+ = market leader.", dec=0)
+
+    # --- gaps, bases and up/down day counts
+    _f("gap_last_pct", "Last gap-up size", G_PATTERN, "%", "Size of the most recent gap-up (open 2%+ above the previous close) in the last 30 sessions.")
+    _f("gap_last_days", "Sessions since last gap-up", G_PATTERN, "periods", "How long ago that gap-up happened. 1 = the latest bar.", dec=0)
+    _f("gap_up_unfilled", "Gap-up still open", G_PATTERN, "flag", "1 if the last gap-up has never been filled: price has not traded back to the pre-gap close. Holding a gap is a strength sign.", kind="flag", dec=0)
+    _f("gap_up_filled", "Gap-up filled", G_PATTERN, "flag", "1 if price has since traded back to the pre-gap close: the gap failed.", kind="flag", dec=0)
+    _f("base_depth_pct", "Base depth", G_PATTERN, "%", "How far the stock fell from its 52-week high to the lowest low since then. Shallow bases (under about 35%) tend to be sounder.")
+    _f("base_len_weeks", "Base length", G_PATTERN, "weeks", "Weeks since the 52-week high (empty if under 2 weeks: that is a pullback, not a base).")
+    _f("base_constructive", "Constructive base", G_PATTERN, "flag", "1 if the base is 5+ weeks long, no deeper than 35%, and the close is within 15% of the high.", kind="flag", dec=0)
+    _f("up_days_20d", "Up days in last 20", G_PATTERN, "days", "Sessions among the last 20 that closed higher than the day before.", dec=0)
+    _f("up_days_50d", "Up days in last 50", G_PATTERN, "days", "Sessions among the last 50 that closed higher than the day before.", dec=0)
+    _f("updown_days_50d", "Up/down day ratio 50D", G_PATTERN, "x", "Up closes divided by down closes over 50 sessions (capped at 5). Above 1.2 = persistent buying.")
 
     # --- volatility stops
     for tf, n, m in VSTOPS:
@@ -201,9 +222,17 @@ def _register() -> None:
     _f("vcp_tight", "Range contraction (5D / 20D)", G_CUSTOM, "x", "Average daily range of the last 5 sessions over the last 20. Under 0.6 = a tightening, VCP-like base.")
     _f("pullback_ema20", "Pullback to EMA20 in uptrend", G_CUSTOM, "flag", "1 if the stock is in an uptrend (close > SMA50 > SMA200) and today's low touched within 1% of EMA20.", kind="flag", dec=0)
 
+    # --- delivery % and accumulation (mbi/delivery.py), size / band / surveillance (mbi/securities.py)
+    for key, label, unit, desc, kind, dec in delivery.FIELD_SPECS:
+        _f(key, label, G_DELIV, unit, desc, kind=kind, dec=dec)
+    for key, label, unit, desc, kind, dec in securities.FIELD_SPECS:
+        _f(key, label, G_SEC, unit, desc, kind=kind, dec=dec)
+    for key, label, unit, desc, kind, dec in fno.FIELD_SPECS:
+        _f(key, label, G_FNO, unit, desc, kind=kind, dec=dec)
+
 
 _register()
-META_COLS = ["symbol", "bucket", "group"]
+META_COLS = ["symbol", "bucket", "group", "sector", "industry"]
 COLUMNS = META_COLS + [f["key"] for f in FIELDS]
 
 
@@ -332,9 +361,87 @@ def _win_ret(idx: pd.Series, w: int) -> float:
     return float(idx.iloc[-1] / idx.iloc[-1 - w] - 1) if len(idx) > w else np.nan
 
 
+def gap_fields(o: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame) -> dict[str, pd.Series]:
+    """The most recent gap-up of GAP_MIN or more in the last GAP_LOOKBACK sessions, and whether price has since filled it."""
+    T = c.shape[0]
+    nan = pd.Series(np.nan, index=c.columns)
+    size, since, filled = nan.copy(), nan.copy(), nan.copy()
+    for k in range(min(GAP_LOOKBACK, T - 1), 0, -1):          # oldest first, so the most recent gap overwrites
+        t = T - k
+        pre = c.iloc[t - 1]
+        gap = o.iloc[t] / pre - 1
+        hit = gap >= GAP_MIN
+        size, since = size.where(~hit, gap * 100), since.where(~hit, float(k))
+        filled = filled.where(~hit, (l.iloc[t:].min() <= pre).astype(float))
+    return {"gap_last_pct": size, "gap_last_days": since, "gap_up_unfilled": (filled == 0).astype(float).where(filled.notna()),
+            "gap_up_filled": (filled == 1).astype(float).where(filled.notna())}
+
+
+def base_fields(h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame) -> dict[str, pd.Series]:
+    """Depth and length of the base since the 52-week high (needs about half a year of history)."""
+    T = c.shape[0]
+    nan = pd.Series(np.nan, index=c.columns)
+    if T < 126:
+        return {"base_depth_pct": nan, "base_len_weeks": nan, "base_constructive": nan}
+    hv = h.to_numpy(float)[-252:]
+    days = np.argmax(np.where(np.isnan(hv), -np.inf, hv)[::-1], axis=0)          # 0 = the high is today
+    hi = np.nanmax(np.where(np.isnan(hv), -np.inf, hv), axis=0)
+    lows_since = np.minimum.accumulate(l.to_numpy(float)[::-1], axis=0)           # [k] = lowest low of the last k+1 sessions
+    lo = lows_since[np.minimum(days, T - 1), np.arange(c.shape[1])]
+    depth = pd.Series((hi - lo) / hi * 100, index=c.columns)
+    weeks = pd.Series(days / 5.0, index=c.columns)
+    valid = pd.Series(days >= BASE_MIN_DAYS, index=c.columns)
+    close_dist = (hi - c.iloc[-1].to_numpy(float)) / hi * 100
+    good = ((weeks >= 5) & (depth <= 35) & pd.Series(close_dist <= 15, index=c.columns)).astype(float)
+    return {"base_depth_pct": depth.where(valid), "base_len_weeks": weeks.where(valid), "base_constructive": good.where(valid)}
+
+
+def day_counts(c: pd.DataFrame) -> dict[str, pd.Series]:
+    d = c.diff()
+    nan = pd.Series(np.nan, index=c.columns)
+    up20 = (d.tail(20) > 0).sum().astype(float)
+    if c.shape[0] <= 50:
+        return {"up_days_20d": up20, "up_days_50d": nan, "updown_days_50d": nan}
+    up50, dn50 = (d.tail(50) > 0).sum().astype(float), (d.tail(50) < 0).sum().astype(float)
+    ratio = (up50 / dn50.where(dn50 > 0)).fillna(5.0).clip(upper=5.0)           # no down days at all: cap
+    return {"up_days_20d": up20, "up_days_50d": up50, "updown_days_50d": ratio}
+
+
+def peer_key(group: pd.Series, industry: pd.Series, min_peers: int = 3) -> pd.Series:
+    """Peer set for "return vs industry": the theme group, else the NSE industry (only when 3+ stocks share it)."""
+    ind = industry.reindex(group.index).replace("", np.nan)
+    ungrouped = group.isna() & ind.notna()
+    n = ind[ungrouped].map(ind[ungrouped].value_counts())
+    fallback = ("NSE: " + ind[ungrouped]).where(n >= min_peers)
+    return group.where(~ungrouped, fallback.reindex(group.index))
+
+
+def real_benchmarks(sessions: list[date]) -> dict[str, pd.Series]:
+    """NSE index levels aligned to ``sessions`` for the real-benchmark fields; omitted when the archive lacks the latest session."""
+    try:
+        hist = indices.load_indices(list(REAL_BENCH.values()))
+    except Exception:  # noqa: BLE001 - benchmarks are optional
+        return {}
+    out: dict[str, pd.Series] = {}
+    for b, key in REAL_BENCH.items():
+        g = hist[hist["key"] == key]
+        if not len(g):
+            continue
+        s = g.set_index("date")["close"].reindex(sessions)
+        if s.iloc[-1:].isna().any() or s.notna().sum() < 30:
+            continue
+        s.index = pd.DatetimeIndex(pd.to_datetime(s.index))
+        out[b] = s.ffill(limit=3)
+    return out
+
+
 def compute(o: pd.DataFrame, h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame, v: pd.DataFrame,
-            bucket: pd.Series, group: pd.Series, in_breadth: pd.Series) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """All fields for every column (symbol) of the wide frames, as of the last row."""
+            bucket: pd.Series, group: pd.Series, in_breadth: pd.Series,
+            per: pd.DataFrame | None = None, real_idx: dict[str, pd.Series] | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """All fields for every column (symbol) of the wide frames, as of the last row.
+
+    ``per`` is the delivery % frame (same shape as ``c``); without it the delivery fields stay empty. The size / band /
+    surveillance fields come from ``securities.screener_fields`` in ``run`` (they need unadjusted prices)."""
     cols = list(c.columns)
     out: dict[str, pd.Series] = {}
     last = lambda df: df.iloc[-1]               # noqa: E731
@@ -420,8 +527,11 @@ def compute(o: pd.DataFrame, h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame, 
     idx = {"mkt": _index_returns(c, traded & in_breadth.reindex(cols).fillna(False)),
            "lc": _index_returns(c, traded & (bucket.reindex(cols) == "LARGECAP"))}
     bench_info: dict[str, Any] = {}
+    for b, lvl in (real_idx or {}).items():
+        idx[b] = lvl
     for b, ix in idx.items():
-        bench_info[b] = {"label": BENCH[b], "members": int(((traded & in_breadth.reindex(cols).fillna(False)) if b == "mkt" else (traded & (bucket.reindex(cols) == "LARGECAP"))).sum()),
+        members = None if b in REAL_BENCH else int(((traded & in_breadth.reindex(cols).fillna(False)) if b == "mkt" else (traded & (bucket.reindex(cols) == "LARGECAP"))).sum())
+        bench_info[b] = {"label": BENCH[b], "members": members,
                          "returns": {k: (None if np.isnan(_win_ret(ix, w)) else round(_win_ret(ix, w) * 100, 2)) for k, _, w in ALPHA_WINDOWS}}
         for k, _, w in CRS_WINDOWS:
             sr = (c.iloc[-1] / c.iloc[-1 - w] - 1) if T > w else close * np.nan
@@ -430,6 +540,13 @@ def compute(o: pd.DataFrame, h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame, 
         for k, _, w in ALPHA_WINDOWS:
             sr = (c.iloc[-1] / c.iloc[-1 - w] - 1) if T > w else close * np.nan
             out[f"alpha_{b}_{k}"] = (sr - _win_ret(ix, w)) * 100
+    for b in REAL_BENCH:
+        if b not in idx:                                     # no NSE index data for the latest session: unknown, not zero
+            for k, _, _ in CRS_WINDOWS:
+                out[f"crs_{b}_{k}"] = close * np.nan
+            for k, _, _ in ALPHA_WINDOWS:
+                out[f"alpha_{b}_{k}"] = close * np.nan
+            bench_info[b] = {"label": BENCH[b], "members": None, "returns": {k: None for k, _, _ in ALPHA_WINDOWS}}
     grp = group.reindex(cols)
     for k, _, w in ALPHA_WINDOWS:
         sr = (c.iloc[-1] / c.iloc[-1 - w] - 1) * 100 if T > w else close * np.nan
@@ -505,9 +622,17 @@ def compute(o: pd.DataFrame, h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame, 
     out["vcp_tight"] = rng_d.tail(5).mean() / rng_d.tail(20).mean().where(rng_d.tail(20).mean() > 0)
     out["pullback_ema20"] = _flag((close > out["sma_50d"]) & (out["sma_50d"] > s200) & (low <= out["ema_20d"] * 1.01) & (high >= out["ema_20d"] * 0.99))
 
+    out.update(gap_fields(o, l, c))
+    out.update(base_fields(h, l, c))
+    out.update(day_counts(c))
+
+    if per is not None and per.notna().any().any():
+        out.update(delivery.metrics(c, h, l, v, per))
+
     df = pd.DataFrame({k: out[k].reindex(cols) if k in out else np.nan for k in [f["key"] for f in FIELDS]})
     df.index = cols
-    missing = [f["key"] for f in FIELDS if f["key"] not in out]
+    missing = [f["key"] for f in FIELDS if f["key"] not in out and f["key"] not in securities.FIELD_KEYS and f["key"] not in fno.FIELD_KEYS
+               and (per is not None or f["key"] not in delivery.FIELD_KEYS)]
     if missing:
         log.warning("screener: %d field(s) not computed: %s", len(missing), missing[:8])
     return df, bench_info
@@ -574,14 +699,26 @@ def run(status=None) -> dict[str, Any]:
     traded_last = v.iloc[-1] > 0
     v = v.fillna(0.0).where(c.notna())
 
-    df, bench = compute(o, h, l, c, v, bucket.reindex(symbols), pd.Series(grp_map).reindex(symbols), valid.reindex(symbols))
+    per = None
+    if delivery.archived_dates():
+        per = delivery.wide_per(delivery.load_delivery(sessions, set(symbols)), sessions, symbols)
+    cls = securities.classification(symbols)
+    peers = peer_key(pd.Series(grp_map).reindex(symbols), cls["industry"])
+    df, bench = compute(o, h, l, c, v, bucket.reindex(symbols), peers, valid.reindex(symbols), per, real_benchmarks(sessions))
     df["traded_today"] = traded_last.reindex(symbols).astype(float)
+    sec = securities.screener_fields(symbols, sessions, _wide(prices, "close", sessions, symbols), _wide(prices, "prev_close", sessions, symbols))
+    for k in securities.FIELD_KEYS:
+        df[k] = sec[k].reindex(symbols)
+    fo = fno.screener_fields(symbols, latest)
+    for k in fno.FIELD_KEYS:
+        df[k] = fo[k].reindex(symbols)
 
     decs = {f["key"]: f["dec"] for f in FIELDS}
     rows = []
     for sym in symbols:
         r = df.loc[sym]
-        rows.append([sym, bucket.get(sym), grp_map.get(sym)] + [_clean(r[k], decs[k]) for k in df.columns])
+        rows.append([sym, bucket.get(sym), grp_map.get(sym), cls.at[sym, "sector"] or None, cls.at[sym, "industry"] or None]
+                    + [_clean(r[k], decs[k]) for k in df.columns])
     for f in FIELDS:
         if f["key"].startswith("high_ath") or f["key"].startswith("low_ath"):
             f["desc"] = f["desc"].replace("since the archive starts", f"since the archive starts ({sessions[0].isoformat()})")

@@ -8,7 +8,7 @@ Source code: [mbi/metrics.py](../mbi/metrics.py) (the numbers), [mbi/classifier.
 
 ## 1. The big picture
 
-![The Market situation card and the bucket tiles on the Dashboard (2026-11-23, EMA 20)](images/01-dashboard-overview.jpg)
+![The Market situation card and the bucket tiles on the Dashboard (2026-12-24, EMA 20)](images/01-dashboard-overview.jpg)
 
 The dashboard answers one question: **"What is the mood of the market today, and what kind of trades suit it?"**
 
@@ -315,7 +315,7 @@ Mid and Small caps use the **same thresholds** as Largecap, even though their vo
 | **Universe 2026‑10‑10** | the date of the stock list version in use (rebuilt every 6 months after the June and December reconstitutions) |
 | **Data OK** | data quality badge; the day's data came from NSE bhavcopy without problems |
 | **EMA 10 / 20 / 50** | which EMA span drives the card, badges and state (the tiles always show all three) |
-| **Refresh data** | fetches any sessions not yet downloaded, recomputes and reclassifies (NSE publishes the bhavcopy after about 6:30 PM IST) |
+| **Refresh** | fetches any sessions not yet downloaded, recomputes and reclassifies (NSE publishes the bhavcopy after about 6:30 PM IST) |
 
 ---
 

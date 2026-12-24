@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SymbolLink } from "@/components/stock/StockPreview";
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Button, Segmented } from "@/components/ui/button";
@@ -25,7 +26,7 @@ function GroupMovers({ groups, period, side }: { groups: GroupRow[]; period: P4T
     <ul className="space-y-1">
       {rows.map((g) => (
         <li key={g.slug} className="flex items-center gap-2 text-xs">
-          <Link href={groupHref(g.slug)} className="w-52 shrink-0 truncate hover:underline" title={g.name}>{g.name}</Link>
+          <Link href={groupHref(g.slug)} target="_blank" rel="noopener" className="w-52 shrink-0 truncate hover:underline" title={g.name}>{g.name}</Link>
           <span className="relative h-2 flex-1 rounded bg-surface-2">
             <span className="absolute inset-y-0 left-0 rounded" style={{ width: `${(Math.abs(g[key] as number) / maxAbs) * 100}%`, background: (g[key] as number) >= 0 ? "#0ca30c" : "#d03b3b" }} />
           </span>
@@ -45,7 +46,7 @@ function StockList({ rows, period }: { rows: TopStock[]; period: P4T }) {
         <tbody>
           {rows.slice(0, 15).map((s) => (
             <tr key={s.symbol} className="border-b border-line/60">
-              <td className="py-1 pr-3 font-medium"><Link className="hover:underline" href={`/stocks/${encodeURIComponent(s.symbol)}`}>{s.symbol}</Link></td>
+              <td className="py-1 pr-3 font-medium"><SymbolLink symbol={s.symbol} /></td>
               <td className="max-w-[180px] truncate py-1 pr-3 text-ink-2" title={s.group}>{s.group}</td>
               <td className="py-1 pr-3 text-right"><Ret v={s[k]} /></td>
               <td className="py-1 pr-3 text-right tabular">{s.rs ?? "–"}</td>
@@ -119,7 +120,7 @@ export function Movers({ latest, stocks }: { latest: ThemesLatest; stocks: Stock
               <tbody>
                 {explorer.map((s) => (
                   <tr key={s.symbol} className="border-b border-line/60 hover:bg-surface-2">
-                    <td className="py-1 pr-3 font-medium"><Link className="hover:underline" href={`/stocks/${encodeURIComponent(s.symbol)}`}>{s.symbol}</Link></td>
+                    <td className="py-1 pr-3 font-medium"><SymbolLink symbol={s.symbol} /></td>
                     <td className="max-w-[200px] truncate py-1 pr-3 text-ink-2" title={s.group}>{s.group}</td>
                     <td className="py-1 pr-3 text-right"><Ret v={s.ret_1d} /></td><td className="py-1 pr-3 text-right"><Ret v={s.ret_5d} /></td>
                     <td className="py-1 pr-3 text-right"><Ret v={s.ret_21d} /></td><td className="py-1 pr-3 text-right"><Ret v={s.ret_63d} /></td>

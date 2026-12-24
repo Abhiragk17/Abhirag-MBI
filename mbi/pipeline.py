@@ -105,6 +105,8 @@ def run_compute(start: date, end: date, status: StatusStore, *, details_for_last
         store.upsert_history(res.rows)
     write_details(res.details)
     reclassify()
+    if len(res.dates):
+        run_ma_breadth(res.dates[0], res.dates[-1])
     return len(res.dates)
 
 
@@ -127,6 +129,89 @@ def run_themes() -> None:
         themes.run()
     except Exception:  # noqa: BLE001
         log.exception("theme analytics failed (breadth results are unaffected)")
+
+
+def run_indices(client: NSEClient, *, start: date | None = None) -> None:
+    """NSE index files are a display extra: a failure must never fail the breadth job."""
+    try:
+        from . import indices
+        log.info("indices: %s", indices.sync(client, start=start))
+    except Exception:  # noqa: BLE001
+        log.exception("index archive failed (breadth results are unaffected)")
+
+
+def run_delivery(client: NSEClient, *, start: date | None = None, end: date | None = None) -> dict[str, int] | None:
+    """The delivery archive is a display extra: a failure must never fail the breadth job."""
+    try:
+        from . import delivery
+        res = delivery.sync(client, start=start, end=end)
+        log.info("delivery: %s", res)
+        return res
+    except Exception:  # noqa: BLE001
+        log.exception("delivery archive failed (breadth results are unaffected)")
+        return None
+
+
+def run_fno(client: NSEClient, *, start: date | None = None, end: date | None = None) -> dict[str, Any] | None:
+    """The F&O archive is a display extra: a failure must never fail the breadth job."""
+    try:
+        from . import fno
+        res = fno.sync(client, start=start, end=end)
+        log.info("fno: %s", res)
+        return res
+    except Exception:  # noqa: BLE001
+        log.exception("F&O archive failed (breadth results are unaffected)")
+        return None
+
+
+SECURITIES_DAILY_CALLS = 250   # security-master rows refreshed per daily run; the whole list turns over in ~5 runs
+
+
+def _theme_symbols() -> set[str]:
+    try:
+        from . import themes
+        tf = paths.themes_file()
+        if not tf.exists():
+            return set()
+        cfg = themes.load_config()
+        groups = themes.parse_themes(tf.read_text(encoding="utf-8"))
+        dates = store.archived_dates()
+        last = store.read_daily_prices(dates[-1]) if dates else None
+        avail = set(last["symbol"]) if last is not None else set()
+        res, _, _ = themes.resolve_symbols(groups, avail, cfg.get("aliases"))
+        return {s for v in res.values() for s in v}
+    except Exception:  # noqa: BLE001
+        log.exception("could not read the theme symbols for the security master")
+        return set()
+
+
+def run_securities(client: NSEClient, *, start: date | None = None, end: date | None = None,
+                   refresh_all: bool = False) -> dict[str, Any] | None:
+    """Security master + band / ASM / GSM archive: a display extra, so a failure must never fail the breadth job."""
+    try:
+        from . import securities
+        snap = securities.refresh_snapshot(
+            client, securities.targets(_theme_symbols()), ttl_days=0 if refresh_all else securities.SNAPSHOT_TTL_DAYS,
+            max_calls=None if (refresh_all or start is not None) else SECURITIES_DAILY_CALLS)
+        surv = securities.sync_surveillance(client, start=start, end=end)
+        asm = securities.refresh_asm_today(client)
+        res = {"snapshot": snap, "surveillance": surv, "asm_filled": asm}
+        log.info("securities: %s", res)
+        return res
+    except Exception:  # noqa: BLE001
+        log.exception("securities archive failed (breadth results are unaffected)")
+        return None
+
+
+def run_ma_breadth(start: date, end: date) -> None:
+    """The % above MA grid is a display extra: a failure must never fail the breadth job."""
+    try:
+        from . import indices, mabreadth
+        mabreadth.run(start, end)
+        if indices.archived_dates():  # the Indices page reads this breadth too
+            indices.write_latest()
+    except Exception:  # noqa: BLE001
+        log.exception("MA breadth grid failed (breadth results are unaffected)")
 
 
 def run_screener() -> None:
@@ -186,6 +271,11 @@ def daily(status: StatusStore, *, target: date | None = None, client: NSEClient 
         n = run_compute(to_compute[0], to_compute[-1], status)
     else:
         reclassify()
+    if not offline:
+        run_indices(client)
+        run_delivery(client)
+        run_securities(client)
+        run_fno(client)
     run_themes()
     run_screener()
     return {"ingested": [r.__dict__ for r in results], "computed": n, "network_down": network_down}
@@ -232,6 +322,10 @@ def backfill(status: StatusStore, start: date, end: date | None = None, *, clien
     archived = store.archived_dates()
     if archived:
         run_compute(archived[0], archived[-1], status, details_for_last=None)
+        run_indices(client, start=start)
+        run_delivery(client, start=start)
+        run_securities(client, start=start)
+        run_fno(client, start=start)
         run_themes()
         run_screener()
     return counts

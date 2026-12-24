@@ -9,8 +9,11 @@ Method
   sessions of history and a 20-day median traded value of at least ``min_traded_value``.
   Daily returns are winsorised at +/-``winsor`` and returns that look like an unadjusted
   corporate action (close/prev outside the jump band) are dropped.
-* Relative strength (RS) = group index / benchmark index, the benchmark being the
-  equal-weight index of every eligible stock in the file.
+* Relative strength (RS) = group index / benchmark index. The benchmark is chosen in the config: by default the
+  equal-weight index of every eligible stock in the theme file, or an equal-weight index of one market-cap bucket
+  (or the whole breadth universe) with each day's own bucket membership.
+* Sector layer: ``Indian_Theme_Sectors.json`` maps every group to one of about 20 sectors; a sector is analysed exactly like
+  a group (equal-weight index of all its stocks), so leaderboards roll up from groups to sectors.
 * Rotation graph (RRG): RS-Ratio = 100 * RS / SMA(RS, ratio_window);
   RS-Momentum = 100 + (RS-Ratio - RS-Ratio ``momentum_window`` sessions ago).
   Quadrants: Leading (both >= 100), Weakening (ratio >= 100, momentum < 100),
@@ -30,7 +33,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import adjust, ingest, paths, store
+from . import adjust, delivery, ingest, paths, store
 from .metrics import JUMP_HIGH, JUMP_LOW
 from .status import now_iso
 
@@ -56,6 +59,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "top_n": 25,
     "watchlist": {"top_groups": 10, "stocks_per_group": 5},
     "aliases": {},                   # {"FILE_SYMBOL": "NSE_SYMBOL"} on top of the automatic _ -> & / - rules
+    "benchmark": "themes",           # what RS is measured against: themes | ALL | LARGECAP | MIDCAP | SMALLCAP | MICROCAP | NANOCAP
+}
+
+BENCHMARKS: dict[str, str] = {
+    "themes": "All theme stocks (equal-weight)", "ALL": "Breadth universe, top 1000 (equal-weight)", "LARGECAP": "Largecap bucket (equal-weight)",
+    "MIDCAP": "Midcap bucket (equal-weight)", "SMALLCAP": "Smallcap bucket (equal-weight)", "MICROCAP": "Microcap bucket (equal-weight)",
+    "NANOCAP": "Nanocap bucket (equal-weight)",
 }
 
 
@@ -102,6 +112,7 @@ def sanitise(cfg: dict[str, Any]) -> dict[str, Any]:
     t["lookback"] = _num(t.get("lookback"), d["thrust"]["lookback"], 1, 60, True)
     t["rise"] = _num(t.get("rise"), d["thrust"]["rise"], 1, 100)
     t["level"] = _num(t.get("level"), d["thrust"]["level"], 1, 100)
+    c["benchmark"] = c.get("benchmark") if c.get("benchmark") in BENCHMARKS else d["benchmark"]
     c["corr_window"] = _num(c.get("corr_window"), d["corr_window"], 10, 500, True)
     c["top_n"] = _num(c.get("top_n"), d["top_n"], 5, 100, True)
     wl = c.setdefault("watchlist", {})
@@ -271,13 +282,72 @@ def _streak(q: np.ndarray, code: int) -> int:
     return k
 
 
+def bucket_benchmark_returns(close: pd.DataFrame, tval: pd.DataFrame, bucket: pd.DataFrame, which: str, cfg: dict[str, Any]) -> pd.Series:
+    """Daily return of an equal-weight benchmark: eligible stocks (same rules as group members) that were in ``which`` on that day.
+
+    ``bucket`` is the per-day bucket of every stock (NaN outside the breadth universe); ``which`` is a bucket name or ``ALL`` (any bucket).
+    Days with fewer than 5 members are NaN."""
+    ratio = close / close.shift(1)
+    bad = (ratio < JUMP_LOW) | (ratio > JUMP_HIGH)
+    r = (ratio - 1.0).where(~bad).clip(-cfg["winsor"], cfg["winsor"])
+    hist = close.notna().cumsum()
+    elig = r.notna() & (hist >= cfg["min_history"]) & (tval.rolling(20, min_periods=10).median() >= cfg["min_traded_value"])
+    member = bucket.notna() if which == "ALL" else bucket == which
+    mask = elig & member.reindex(index=elig.index, columns=elig.columns).fillna(False)
+    return r.where(mask).mean(axis=1).where(mask.sum(axis=1) >= 5)
+
+
+def load_sector_map() -> dict[str, list[str]]:
+    """sector -> group names, from the sector file (missing or unreadable: no sector layer)."""
+    js = store.read_json(paths.theme_sectors_file(), None)
+    m = js.get("sectors") if isinstance(js, dict) else None
+    return {str(k): [str(g) for g in v] for k, v in m.items()} if isinstance(m, dict) else {}
+
+
+def sector_symbols(groups: dict[str, list[str]], sectors: dict[str, list[str]]) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """sector -> union of its groups' symbols, and group -> sector. Groups missing from the sector file fall under "Other"."""
+    of = {g: s for s, gs in sectors.items() for g in gs if g in groups}
+    out: dict[str, list[str]] = {}
+    for g, syms in groups.items():
+        sec = of.setdefault(g, "Other")
+        bucket = out.setdefault(sec, [])
+        bucket.extend(x for x in syms if x not in bucket)
+    return out, of
+
+
+def _group_delivery(sts: list[dict[str, Any]], deliv: dict[str, pd.Series] | None, tv_cr: pd.Series) -> dict[str, Any]:
+    """Delivery read of one group over its liquid, established, traded stocks: weighted delivery %, change vs the 50-day
+    norm, share of stocks in accumulation / distribution and the average accumulation score."""
+    empty = {"deliv_pct": None, "deliv_chg": None, "pct_accum": None, "pct_distrib": None, "accum_score": None}
+    if deliv is None:
+        return empty
+    mem = [s["symbol"] for s in sts if s["liquid"] and not s["new"] and s["traded"] and not s["suspect"]]
+    if not mem:
+        return empty
+    g = lambda k: deliv[k].reindex(mem)  # noqa: E731
+    dval, tv = g("deliv_val_cr"), tv_cr.reindex(mem)
+    ok = dval.notna() & tv.notna() & (tv > 0)
+    score = g("accum_score")
+    scored = score.notna()
+    return {
+        "deliv_pct": _n(dval[ok].sum() / tv[ok].sum() * 100.0, 1) if ok.sum() >= 2 else None,
+        "deliv_chg": _n(g("deliv_pct_chg").mean(), 1) if g("deliv_pct_chg").notna().sum() >= 2 else None,
+        "pct_accum": _n((g("accum_flag")[scored] == 1).mean() * 100.0, 1) if scored.sum() >= 2 else None,
+        "pct_distrib": _n((g("distrib_flag")[scored] == 1).mean() * 100.0, 1) if scored.sum() >= 2 else None,
+        "accum_score": _n(score[scored].mean(), 1) if scored.sum() >= 2 else None,
+    }
+
+
 def analyze(close: pd.DataFrame, adj_vol: pd.DataFrame, tval: pd.DataFrame,
             groups: dict[str, list[str]], cfg: dict[str, Any],
-            states: pd.Series | None = None) -> dict[str, Any]:
+            states: pd.Series | None = None, deliv: dict[str, pd.Series] | None = None,
+            bench_r: pd.Series | None = None) -> dict[str, Any]:
     """All metrics from wide matrices (index = dates, columns = symbols).
 
     ``close`` and ``adj_vol`` are split-adjusted; ``tval`` is raw close*volume (INR).
     ``groups`` maps names to symbols that are columns of ``close``.
+    ``deliv`` is ``delivery.metrics`` output as of the last session (per-symbol Series); without it the delivery columns are empty.
+    ``bench_r`` is the benchmark's daily return (NaN where it has too few stocks); default is the mean of all eligible stocks in ``close``.
     """
     dates = [d.isoformat() if hasattr(d, "isoformat") else str(d) for d in close.index]
     syms = list(close.columns)
@@ -306,7 +376,9 @@ def analyze(close: pd.DataFrame, adj_vol: pd.DataFrame, tval: pd.DataFrame,
     idx = (100.0 * (1.0 + gret.fillna(0.0)).cumprod()).where(started)
 
     bn = elig.sum(axis=1)
-    bench_r = r_el.mean(axis=1).where(bn >= 5)
+    if bench_r is None:
+        bench_r = r_el.mean(axis=1).where(bn >= 5)
+    bench_r = bench_r.reindex(r_el.index)
     bidx = 100.0 * (1.0 + bench_r.fillna(0.0)).cumprod()
 
     rs = idx.div(bidx, axis=0) * 100.0
@@ -379,6 +451,9 @@ def analyze(close: pd.DataFrame, adj_vol: pd.DataFrame, tval: pd.DataFrame,
     g_ret21 = (gk["1M"].iloc[-1] * 100.0)
     g_ret63 = (gk["3M"].iloc[-1] * 100.0)
 
+    def dv(key: str, s: str) -> float:
+        return float(deliv[key].get(s, np.nan)) if deliv is not None and key in deliv else float("nan")
+
     stocks: list[dict[str, Any]] = []
     for s in syms:
         g = sym_group.get(s)
@@ -404,10 +479,14 @@ def analyze(close: pd.DataFrame, adj_vol: pd.DataFrame, tval: pd.DataFrame,
             "above_ema20": bool(above20[s]), "above_ema50": bool(above50[s]),
             "tv_cr": _n(medtv.iloc[-1][s] / 1e7, 2), "liquid": bool(liquid[s]), "new": bool(is_new[s]),
             "traded": bool(traded_today[s]), "suspect": bool(suspect[s]), "role": role,
+            "deliv_pct": _n(dv("deliv_pct", s), 1), "accum_score": _n(dv("accum_score", s), 0),
+            "accum": bool(dv("accum_flag", s) == 1), "distrib": bool(dv("distrib_flag", s) == 1),
         })
     stocks_by_group: dict[str, list[dict[str, Any]]] = {}
     for st in stocks:
         stocks_by_group.setdefault(st["group"], []).append(st)
+
+    tv_today_cr = (tval.iloc[-1] / 1e7).where(tval.iloc[-1] > 0)
 
     # ---- group records
     group_rows: list[dict[str, Any]] = []
@@ -433,6 +512,7 @@ def analyze(close: pd.DataFrame, adj_vol: pd.DataFrame, tval: pd.DataFrame,
         sts = stocks_by_group.get(g, [])
         row["leaders"] = [s["symbol"] for s in sorted(
             (s for s in sts if s["role"] == "leader"), key=lambda x: -(x["rs"] or 0))[:5]]
+        row.update(_group_delivery(sts, deliv, tv_today_cr))
         group_rows.append(row)
     taken: set[str] = set()
     for row in group_rows:
@@ -609,6 +689,18 @@ def analyze(close: pd.DataFrame, adj_vol: pd.DataFrame, tval: pd.DataFrame,
 
 # --------------------------------------------------------------------------- IO + orchestration
 
+def _benchmark_returns(prices_all: pd.DataFrame, sessions: list[date], which: str, cfg: dict[str, Any], splits: Any) -> pd.Series:
+    """Daily returns of the chosen bucket benchmark, built from every breadth-universe stock in the archive."""
+    px = prices_all[prices_all["bucket"].notna()].drop_duplicates(["date", "symbol"], keep="last")
+    syms = sorted(px["symbol"].unique())
+    adj = adjust.adjust_ohlcv(px, splits)
+    adj["tv"] = pd.to_numeric(adj["close"], errors="coerce") * pd.to_numeric(adj["volume"], errors="coerce")
+    adj = adj[pd.to_numeric(adj["volume"], errors="coerce") > 0]
+    close, tv = _wide(adj, "adj_close", sessions, syms), _wide(adj, "tv", sessions, syms)
+    bucket = px.pivot(index="date", columns="symbol", values="bucket").reindex(index=sessions, columns=syms)
+    return bucket_benchmark_returns(close, tv, bucket, which, cfg)
+
+
 def _wide(df: pd.DataFrame, col: str, dates: list[date], symbols: list[str]) -> pd.DataFrame:
     w = df.pivot(index="date", columns="symbol", values=col)
     return w.reindex(index=dates, columns=symbols).astype("float64")
@@ -639,14 +731,22 @@ def run(status=None) -> dict[str, Any]:
             "generated_at": now_iso(), "date": sessions[-1].isoformat(), "groups": [], "unmapped": unmapped,
             "note": "none of the theme symbols are in the price archive"})
         return {"groups": 0, "date": sessions[-1].isoformat()}
+    splits = adjust.load_splits(avail, write_report=False)
+    prices_all = prices
     prices = prices[prices["symbol"].isin(wanted)].drop_duplicates(["date", "symbol"], keep="last")
-    adj = adjust.adjust_ohlcv(prices, adjust.load_splits(avail, write_report=False))
+    adj = adjust.adjust_ohlcv(prices, splits)
     adj["tv"] = pd.to_numeric(adj["close"], errors="coerce") * pd.to_numeric(adj["volume"], errors="coerce")
     # a stock that did not trade has no row; zero volume rows count as not traded
     adj = adj[pd.to_numeric(adj["volume"], errors="coerce") > 0]
     close = _wide(adj, "adj_close", sessions, wanted)
     vol = _wide(adj, "adj_volume", sessions, wanted)
     tv = _wide(adj, "tv", sessions, wanted)
+    deliv = None
+    if delivery.archived_dates():
+        per = delivery.wide_per(delivery.load_delivery(sessions, set(wanted)), sessions, wanted)
+        per.index = close.index
+        deliv = delivery.metrics(close.ffill(), _wide(adj, "adj_high", sessions, wanted).fillna(close),
+                                 _wide(adj, "adj_low", sessions, wanted).fillna(close), vol.fillna(0.0).where(close.notna()), per)
 
     states = None
     hist = store.read_history()
@@ -655,9 +755,23 @@ def run(status=None) -> dict[str, Any]:
         if "state_ema20" in h.columns:
             states = pd.Series(h["state_ema20"].to_numpy(), index=h["date"]).dropna()
 
-    res = analyze(close, vol, tv, groups, cfg, states)
+    bench_key = cfg["benchmark"]
+    bench_r = None if bench_key == "themes" else _benchmark_returns(prices_all, sessions, bench_key, cfg, splits)
+    res = analyze(close, vol, tv, groups, cfg, states, deliv, bench_r)
     if res.get("empty"):
         return {"groups": 0, "date": sessions[-1].isoformat()}
+    res["bench"].update({"key": bench_key, "label": BENCHMARKS[bench_key]})
+
+    # ---- sector layer: the same analysis with each sector as one big group
+    sectors = load_sector_map()
+    sgroups, sector_of = sector_symbols(groups, sectors) if sectors else ({}, {})
+    sres = analyze(close, vol, tv, sgroups, cfg, states, deliv, bench_r) if sgroups else None
+    for gr in res["groups"]:
+        gr["sector"] = sector_of.get(gr["name"])
+    for sl, det in res["details"].items():
+        det["summary"]["sector"] = sector_of.get(det["summary"]["name"])
+    for st in res["stocks"]:
+        st["sector"] = sector_of.get(st["group"])
 
     latest = {
         "generated_at": now_iso(), "date": res["dates"][-1], "prev_date": res["dates"][-2] if len(res["dates"]) > 1 else None,
@@ -671,6 +785,16 @@ def run(status=None) -> dict[str, Any]:
     }
     store.atomic_write_json(out_dir / "themes_latest.json", latest)
     store.atomic_write_json(out_dir / "themes_rrg.json", res["rrg"])
+    if sres and not sres.get("empty"):
+        members: dict[str, list[dict[str, str]]] = {}
+        slug_of = {g["name"]: g["slug"] for g in res["groups"]}
+        for g, sec in sector_of.items():
+            members.setdefault(sec, []).append({"name": g, "slug": slug_of.get(g, "")})
+        rows = [{**{k: v for k, v in r.items()}, "n_groups": len(members.get(r["name"], [])), "groups": members.get(r["name"], [])} for r in sres["groups"]]
+        store.atomic_write_json(out_dir / "themes_sectors.json", {
+            "generated_at": now_iso(), "date": sres["dates"][-1], "bench": res["bench"], "sectors": rows, "rrg": sres["rrg"]})
+    else:
+        (out_dir / "themes_sectors.json").unlink(missing_ok=True)
     store.atomic_write_json(out_dir / "themes_stocks.json", {"date": res["dates"][-1], "stocks": res["stocks"]})
     store.atomic_write_json(out_dir / "themes_regime.json", res["regime"] or {"states": [], "rows": [], "days": {}})
     store.atomic_write_json(out_dir / "themes_corr.json", res["corr"] or {})

@@ -1,43 +1,39 @@
-# Theme digest - 2026-12-02
+# Theme digest - 2026-12-24
 
-Market state (EMA20, ALL): **LD**
+Market state (EMA20, ALL): **BR**
 
 ## Leading groups
-- CRANES & MATERIAL HANDLING: score 97.9, Leading, 1M 18.11%, 3M vs market 16.05%, 100.0% above EMA20
-- TEXTILES - SPINNING & YARN: score 95.6, Leading, 1M 17.3%, 3M vs market 11.5%, 100.0% above EMA20
-- TEXTILES - HOME & TECHNICAL: score 91.5, Leading, 1M 13.3%, 3M vs market 26.13%, 77.8% above EMA20
-- DAIRY: score 89.7, Leading, 1M 15.03%, 3M vs market 15.37%, 83.3% above EMA20
-- AEROSPACE & SPACE COMPONENTS: score 88.5, Leading, 1M 11.2%, 3M vs market 12.43%, 87.5% above EMA20
+- BEARINGS: score 91.9, Leading, 1M 9.59%, 3M vs market 10.13%, 57.1% above EMA20
+- API & BULK DRUGS: score 91.6, Leading, 1M 5.6%, 3M vs market 5.01%, 69.2% above EMA20
+- DEFENCE - ELECTRONICS, DRONES & NEW AGE: score 89.8, Leading, 1M 12.53%, 3M vs market 10.96%, 63.6% above EMA20
+- AEROSPACE & SPACE COMPONENTS: score 89.1, Leading, 1M 13.78%, 3M vs market 14.5%, 87.5% above EMA20
+- CDMO, CRO & CRAMS: score 88.8, Leading, 1M 8.79%, 3M vs market 11.31%, 66.7% above EMA20
 
 ## Newly leading
-- AIR CONDITIONING & COOLING (in Leading 1d, from Improving)
-- LUBRICANTS & SPECIALTY OILS (in Leading 1d, from Lagging)
-- SUGAR & ETHANOL (in Leading 2d, from Improving)
-- FOOTWEAR & LEATHER (in Leading 2d, from Improving)
-- INDUSTRIAL AUTOMATION & CONTROLS (in Leading 2d, from Improving)
+- FERROALLOYS & MINERALS (in Leading 1d, from Improving)
+- FERTILIZERS (in Leading 1d, from Improving)
+- FURNITURE & HOME DECOR (in Leading 3d, from Improving)
+- COMMERCIAL SERVICES & DISTRIBUTION (in Leading 3d, from Lagging)
+- CREDIT RATING AGENCIES (in Leading 4d, from Improving)
 
 ## Losing leadership
-- WATCHES & EYEWEAR (now Weakening, left Leading 1d ago)
-- AIRLINES, AIRPORTS & TRAVEL SERVICES (now Weakening, left Leading 1d ago)
-- CEMENT & CEMENT PRODUCTS (now Weakening, left Leading 1d ago)
-- AUTO ANCILLARY - DRIVELINE & SYSTEMS (now Weakening, left Leading 1d ago)
-- IT - ER&D AND NICHE SERVICES (now Lagging, left Leading 1d ago)
+- AIR CONDITIONING & COOLING (now Lagging, left Leading 1d ago)
+- STATIONERY, TOYS & GIFTING (now Weakening, left Leading 1d ago)
+- DAIRY (now Weakening, left Leading 1d ago)
+- EV, BATTERIES & CHARGING (now Weakening, left Leading 1d ago)
+- FOOTWEAR & LEATHER (now Lagging, left Leading 1d ago)
 
 ## Breadth thrusts
-- SUGAR & ETHANOL (0.0% -> 76.5% above EMA20)
-- AEROSPACE & SPACE COMPONENTS (25.0% -> 87.5% above EMA20)
-- CNC MACHINES & MACHINE TOOLS (11.1% -> 66.7% above EMA20)
-- INDUSTRIAL AUTOMATION & CONTROLS (22.2% -> 77.8% above EMA20)
-- OIL & GAS SERVICES & EQUIPMENT (25.0% -> 75.0% above EMA20)
+- FERROALLOYS & MINERALS (25.0% -> 62.5% above EMA20)
 
 ## Leader stocks in leading groups
-- ICIL (TEXTILES - HOME & TECHNICAL): 1M 50.59%, RS 99.1
-- FILATEX (TEXTILES - HOME & TECHNICAL): 1M 31.26%, RS 98.5
-- WELSPUNLIV (TEXTILES - HOME & TECHNICAL): 1M 31.8%, RS 98.3
-- PARAGMILK (DAIRY): 1M 43.3%, RS 96.8
-- UNIMECH (AEROSPACE & SPACE COMPONENTS): 1M 21.2%, RS 95.1
-- SPORTKING (TEXTILES - SPINNING & YARN): 1M 42.17%, RS 94.1
-- ACE (CRANES & MATERIAL HANDLING): 1M 34.21%, RS 93.9
-- MILKYMIST (DAIRY): 1M 18.33%, RS 93.9
-- DYNAMATECH (AEROSPACE & SPACE COMPONENTS): 1M 27.41%, RS 93.9
-- BEML (CRANES & MATERIAL HANDLING): 1M 19.73%, RS 90.4
+- SAILIFE (CDMO, CRO & CRAMS): 1M 25.08%, RS 98.1
+- LAURUSLABS (API & BULK DRUGS): 1M 18.54%, RS 97.6
+- MENONBE (BEARINGS): 1M 28.39%, RS 97.2
+- PPLPHARMA (CDMO, CRO & CRAMS): 1M 16.63%, RS 95.6
+- AKUMS (CDMO, CRO & CRAMS): 1M 31.12%, RS 95.3
+- COHANCE (CDMO, CRO & CRAMS): 1M 22.8%, RS 94.3
+- UNIMECH (AEROSPACE & SPACE COMPONENTS): 1M 16.17%, RS 93.5
+- AARTIDRUGS (API & BULK DRUGS): 1M 10.58%, RS 92.4
+- KRISHNADEF (DEFENCE - ELECTRONICS, DRONES & NEW AGE): 1M 28.1%, RS 92.2
+- DYNAMATECH (AEROSPACE & SPACE COMPONENTS): 1M 11.72%, RS 90.8

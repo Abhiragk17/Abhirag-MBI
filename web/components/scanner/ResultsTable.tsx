@@ -1,40 +1,29 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { fmtCell, signColor, type Indexed, type ScreenerData } from "@/lib/screener";
+import { defaultDir, fmtCell, signColor, sortHits, type Indexed, type ScreenerData, type Sort } from "@/lib/screener";
 import { BUCKET_LABEL } from "@/lib/states";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { Bucket } from "@/lib/types";
+import { SymbolLink } from "@/components/stock/StockPreview";
+import { StarButton } from "@/components/stock/StarButton";
 
 const PAGE = 100;
 
-export function ResultsTable({ data, ix, hits, columns, sort, setSort, ema }: {
-  data: ScreenerData; ix: Indexed; hits: number[]; columns: string[];
-  sort: { key: string; dir: 1 | -1 }; setSort: (s: { key: string; dir: 1 | -1 }) => void; ema: number;
+export function ResultsTable({ data, ix, hits, columns, sort, setSort }: {
+  data: ScreenerData; ix: Indexed; hits: number[]; columns: string[]; sort: Sort; setSort: (s: Sort) => void;
 }) {
   const [shown, setShown] = useState(PAGE);
-  const sorted = useMemo(() => {
-    const ci = ix.col[sort.key];
-    if (ci == null) return hits;
-    const text = typeof data.rows[0]?.[ci] === "string" || sort.key === "symbol" || sort.key === "bucket" || sort.key === "group";
-    return [...hits].sort((a, b) => {
-      const va = data.rows[a][ci], vb = data.rows[b][ci];
-      if (va == null && vb == null) return 0;
-      if (va == null) return 1;          // empty values always last
-      if (vb == null) return -1;
-      const d = text ? String(va).localeCompare(String(vb)) : (va as number) - (vb as number);
-      return d * sort.dir;
-    });
-  }, [hits, data.rows, ix.col, sort]);
+  const sorted = useMemo(() => sortHits(data, ix, hits, sort), [hits, data, ix, sort]);
+  const symbols = useMemo(() => sorted.map((i) => data.rows[i][ix.col.symbol] as string), [sorted, data.rows, ix.col.symbol]);
 
   const th = (key: string, label: string, right: boolean, title?: string) => (
     <th key={key} scope="col" title={title} tabIndex={0}
       aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
-      onClick={() => setSort({ key, dir: sort.key === key ? ((-sort.dir) as 1 | -1) : key === "symbol" || key === "bucket" || key === "group" ? 1 : -1 })}
+      onClick={() => setSort({ key, dir: sort.key === key ? ((-sort.dir) as 1 | -1) : defaultDir(key) })}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
-      className={cn("cursor-pointer select-none whitespace-nowrap bg-surface py-1.5 pr-3 font-medium hover:text-ink", right && "text-right")}>
+      className={cn("cursor-pointer select-none whitespace-nowrap bg-surface py-1.5 pr-3 font-medium hover:text-ink", right && "text-right", key === "symbol" && "sticky left-0 z-[1]")}>
       {label}{sort.key === key ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
     </th>
   );
@@ -57,8 +46,8 @@ export function ResultsTable({ data, ix, hits, columns, sort, setSort, ema }: {
               const r = data.rows[i];
               const sym = r[ix.col.symbol] as string;
               return (
-                <tr key={sym} className="border-b border-line/60 hover:bg-surface-2">
-                  <td className="py-1 pr-3 font-medium"><Link className="hover:underline" href={`/stocks/${encodeURIComponent(sym)}?ema=${ema}`}>{sym}</Link></td>
+                <tr key={sym} className="group border-b border-line/60 hover:bg-surface-2">
+                  <td className="sticky left-0 z-[1] whitespace-nowrap bg-surface py-1 pr-3 font-medium group-hover:bg-surface-2"><StarButton symbol={sym} className="mr-0.5 text-sm" /><SymbolLink symbol={sym} list={symbols} /></td>
                   <td className="py-1 pr-3 text-xs">{BUCKET_LABEL[r[ix.col.bucket] as Bucket] ?? r[ix.col.bucket] ?? "–"}</td>
                   <td className="max-w-[14rem] truncate py-1 pr-3 text-xs text-ink-2" title={String(r[ix.col.group] ?? "")}>{r[ix.col.group] ?? "–"}</td>
                   {columns.map((k) => {

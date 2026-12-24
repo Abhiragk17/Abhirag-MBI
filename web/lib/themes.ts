@@ -14,7 +14,8 @@ export interface GroupRow {
   score: number | null; score_5d: number | null; rank: number | null; rank_5d: number | null;
   rs_ratio: number | null; rs_momentum: number | null; quadrant: Quadrant | null;
   pct_ema20: number | null; pct_ema50: number | null; pct_ema20_5d: number | null;
-  pct_near_high: number | null; vol_exp: number | null; spark: (number | null)[]; leaders: string[];
+  pct_near_high: number | null; vol_exp: number | null;
+  sector?: string | null; deliv_pct?: number | null; deliv_chg?: number | null; pct_accum?: number | null; pct_distrib?: number | null; accum_score?: number | null; spark: (number | null)[]; leaders: string[];
   ret_1D: number | null; ret_1W: number | null; ret_1M: number | null; ret_3M: number | null; ret_6M: number | null;
   rel_1D: number | null; rel_1W: number | null; rel_1M: number | null; rel_3M: number | null; rel_6M: number | null;
 }
@@ -48,11 +49,24 @@ export interface ThemesLatest {
     min_traded_value: number; min_group_size: number; emerging_lookback: number;
     thrust: { lookback: number; rise: number; level: number };
   };
-  bench: Record<string, number | null>;
+  bench: { label?: string; key?: string; date?: string; n_eligible?: number; [k: `ret_${string}`]: number | null };
   groups: GroupRow[];
   top_stocks: { gainers: Record<string, TopStock[]>; losers: Record<string, TopStock[]> };
   emerging: Emerging[]; deteriorating: Deteriorating[]; thrusts: Thrust[]; digest: Digest;
 }
+
+export type SectorRow = GroupRow & { n_groups: number; groups: { name: string; slug: string }[] };
+export interface SectorsFile { generated_at: string; date: string; bench: ThemesLatest["bench"]; sectors: SectorRow[]; rrg: RrgData }
+
+export const BENCHMARKS: { value: string; label: string; hint: string }[] = [
+  { value: "themes", label: "All theme stocks", hint: "Equal-weight index of every counted stock in the theme file (default)" },
+  { value: "ALL", label: "Top-1000 universe", hint: "Equal-weight index of the whole breadth universe" },
+  { value: "LARGECAP", label: "Largecap bucket", hint: "Ranks 1-100 by market cap" },
+  { value: "MIDCAP", label: "Midcap bucket", hint: "Ranks 101-250" },
+  { value: "SMALLCAP", label: "Smallcap bucket", hint: "Ranks 251-500" },
+  { value: "MICROCAP", label: "Microcap bucket", hint: "Ranks 501-750" },
+  { value: "NANOCAP", label: "Nanocap bucket", hint: "Ranks 751-1000" },
+];
 
 export interface RrgData {
   dates: string[]; tail_step: number;

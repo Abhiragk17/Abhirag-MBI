@@ -1,5 +1,5 @@
 import "server-only";
-import { dataPath, loadHistory, readJson } from "@/lib/server";
+import { dataPath, loadHistory, readJson, runPython } from "@/lib/server";
 import { indexData, runScan, type Cell, type Condition, type Indexed, type Scan, type ScreenerData } from "@/lib/screener";
 import type { HistoryRow } from "@/lib/types";
 
@@ -45,6 +45,43 @@ export async function breadthHistory(bucket: string, days: number, every: number
   return out.map((r) => ({ date: r.date, p10: r1(r.pct_ema10), p20: r1(r.pct_ema20), p50: r1(r.pct_ema50), vr: r2(r.vol_ratio), hi: r.n_high, lo: r.n_low, st20: r.state_ema20 }));
 }
 
+/** The slice of history the State map is showing: for each chosen cap, the last `days` sessions up to `end`
+ * (volume ratio plus % above each chosen EMA and its state), and the cap's own volume baseline from the 60 sessions
+ * before the window, because volume ratios differ structurally between large and small caps. */
+export async function stateMapWindow(buckets: string[], emas: (10 | 20 | 50)[], days: number, end: string) {
+  const { rows } = await loadHistory();
+  // median, not mean: a one-day volume-ratio spike (a few light-volume stocks make the ratio explode) should not set the baseline
+  const med = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return r2(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2); };
+  const num = (v: number | null | undefined): v is number => typeof v === "number";
+  const caps = buckets.map((b) => {
+    const all = rows.filter((r) => r.bucket === b && r.date <= end).sort((x, y) => x.date.localeCompare(y.date));
+    const win = all.slice(-days);
+    if (win.length < 2) return { bucket: b, error: "not enough sessions" };
+    const prior = all.slice(Math.max(0, all.length - days - 60), all.length - days);
+    const vr = win.map((r) => r.vol_ratio).filter(num);
+    const priorVr = med(prior.map((r) => r.vol_ratio).filter(num));
+    const first = win[0], last = win[win.length - 1];
+    return {
+      bucket: b,
+      volume_ratio: { window_median: med(vr), prior_60_session_median: priorVr, window_min: r2(Math.min(...vr)), window_max: r2(Math.max(...vr)), last: r2(last.vol_ratio) },
+      per_ema: emas.map((e) => {
+        const p = win.map((r) => r[`pct_ema${e}` as keyof HistoryRow] as number | null).filter(num);
+        const st = win.map((r) => r[`state_ema${e}` as keyof HistoryRow] as string | null);
+        return {
+          ema: e, p_start: r1(first[`pct_ema${e}` as keyof HistoryRow] as number | null), p_end: r1(last[`pct_ema${e}` as keyof HistoryRow] as number | null),
+          p_min: r1(Math.min(...p)), p_max: r1(Math.max(...p)), state_start: st[0], state_end: st[st.length - 1],
+          sessions_in_end_state: last[`days_in_state_ema${e}` as keyof HistoryRow] as number | null, state_changes: st.filter((s, i) => i > 0 && s !== st[i - 1]).length,
+        };
+      }),
+      sessions: win.map((r) => ({
+        d: r.date, vr: r2(r.vol_ratio), hi: r.n_high, lo: r.n_low,
+        ...Object.fromEntries(emas.flatMap((e) => [[`p${e}`, r1(r[`pct_ema${e}` as keyof HistoryRow] as number | null)], [`s${e}`, r[`state_ema${e}` as keyof HistoryRow]]])),
+      })),
+    };
+  });
+  return { window_end: end, sessions_requested: days, emas, caps, note: "p<N> = % of stocks above EMA N, s<N> = confirmed state on that EMA, vr = volume ratio (heavy-volume stocks / light-volume stocks), hi/lo = stocks at new 52-week highs/lows." };
+}
+
 /** Nearest historical sessions by breadth profile, with what the market did afterwards. Only sessions with a full
  * forward window are candidates, so every analog's outcome is known (no look-ahead into the unfinished present). */
 export async function similarDays(bucket: string, ema: 10 | 20 | 50, k: number) {
@@ -81,9 +118,9 @@ export async function similarDays(bucket: string, ema: 10 | 20 | 50, k: number) 
 // ----------------------------------------------------------------------------- themes
 
 interface GroupSummary { name: string; slug: string; [k: string]: unknown }
-interface ThemesLatestFile { date: string; groups: GroupSummary[]; top_stocks?: unknown; digest: Record<string, unknown>; emerging?: unknown; deteriorating?: unknown; thrusts?: unknown }
+interface ThemesLatestFile { date: string; bench?: Record<string, unknown>; groups: GroupSummary[]; top_stocks?: unknown; digest: Record<string, unknown>; emerging?: unknown; deteriorating?: unknown; thrusts?: unknown }
 
-const GROUP_KEYS = ["name", "slug", "score", "quadrant", "rank", "rank_5d", "n_eligible", "pct_ema20", "pct_ema50", "pct_near_high", "ret_1W", "ret_1M", "ret_3M", "rel_1W", "rel_1M", "rel_3M", "vol_exp"];
+const GROUP_KEYS = ["name", "slug", "sector", "score", "quadrant", "rank", "rank_5d", "n_eligible", "pct_ema20", "pct_ema50", "pct_near_high", "ret_1W", "ret_1M", "ret_3M", "rel_1W", "rel_1M", "rel_3M", "vol_exp", "deliv_pct", "deliv_chg", "pct_accum", "pct_distrib", "accum_score"];
 const pick = (o: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, typeof o[k] === "number" ? r2(o[k] as number) : o[k]]));
 
 export async function themeOverview(top: number) {
@@ -92,8 +129,12 @@ export async function themeOverview(top: number) {
   const quads: Record<string, number> = {};
   for (const g of t.groups) quads[String(g.quadrant)] = (quads[String(g.quadrant)] ?? 0) + 1;
   const strip = (v: unknown): unknown => (Array.isArray(v) ? v.slice(0, top) : v);
+  const sf = await readJson<{ sectors: GroupSummary[] }>(dataPath("themes", "themes_sectors.json"));
+  const SEC = ["name", "score", "quadrant", "rank", "n_groups", "n_eligible", "ret_1M", "ret_3M", "rel_3M", "pct_ema20", "deliv_pct", "pct_accum", "pct_distrib"];
+  const secs = (sf?.sectors ?? []).filter((s) => typeof s.score === "number").sort((a, b) => (b.score as number) - (a.score as number));
   return {
-    date: t.date, n_groups: t.groups.length, quadrant_counts: quads,
+    date: t.date, benchmark: t.bench?.label ?? "All theme stocks (equal-weight)", n_groups: t.groups.length, quadrant_counts: quads,
+    sectors: sf ? { strongest: secs.slice(0, 5).map((s) => pick(s, SEC)), weakest: secs.slice(-4).reverse().map((s) => pick(s, SEC)), note: "A sector is an equal-weight index of all stocks in its groups, scored like a group." } : null,
     market_state: t.digest?.market_state, leaders: strip(t.digest?.leaders), worst_groups: strip(t.digest?.worst_groups),
     emerging: strip(t.digest?.emerging ?? t.emerging), deteriorating: strip(t.digest?.deteriorating ?? t.deteriorating),
     breadth_thrusts: strip(t.digest?.thrusts ?? t.thrusts), top_stocks: strip(t.digest?.top_stocks),
@@ -114,7 +155,7 @@ export async function themeGroup(q: string, stocks: number) {
   if (!d) return { error: "group detail missing" };
   const tail = <T,>(a: T[], n: number) => a.slice(-n);
   const rows = [...d.stocks].sort((a, b) => ((b.rs as number) ?? 0) - ((a.rs as number) ?? 0));
-  const SK = ["symbol", "role", "close", "ret_1d", "ret_5d", "ret_21d", "ret_63d", "rs", "rel_group_21d", "rel_vol", "from_high", "above_ema20", "above_ema50", "tv_cr", "liquid"];
+  const SK = ["symbol", "role", "close", "ret_1d", "ret_5d", "ret_21d", "ret_63d", "rs", "rel_group_21d", "rel_vol", "from_high", "above_ema20", "above_ema50", "tv_cr", "liquid", "deliv_pct", "accum_score", "accum", "distrib"];
   return {
     group: pick(d.summary, GROUP_KEYS), leaders_in_group: d.summary.leaders,
     stocks: rows.slice(0, stocks).map((s) => pick(s, SK)), n_stocks: rows.length,
@@ -137,7 +178,13 @@ export async function screener(): Promise<{ data: ScreenerData; ix: Indexed } | 
 const STOCK_FIELDS = [
   "bucket", "group", "close", "ret_1d", "ret_1w", "ret_1m", "ret_3m", "ret_6m", "ret_12m", "tv_20d_cr", "atr_pct_14d", "rel_vol", "rs_rating", "trend_template_score",
   "high_52w_dist", "high_52w_days", "low_52w_dist", "rsi_14d", "adx_14d", "macd_bull_chg", "above_sma200", "minervini_pass", "breakout_window", "bb_squeeze", "vcp_tight",
-  "vol_dryup", "pullback_ema20", "alpha_mkt_3m", "ext_atr", "gc_50_200d", "dc_50_200d",
+  "vol_dryup", "pullback_ema20", "alpha_mkt_3m", "alpha_n500_3m", "alpha_n500_1y", "alpha_ind_3m", "ext_atr", "gc_50_200d", "dc_50_200d",
+  "gap_last_pct", "gap_last_days", "gap_up_unfilled", "gap_up_filled", "base_depth_pct", "base_len_weeks", "base_constructive", "updown_days_50d",
+  // delivery and accumulation, size, circuit / surveillance, F&O positioning
+  "sector", "industry", "deliv_pct", "deliv_pct_avg50", "deliv_pct_chg", "deliv_trend", "deliv_qty_rel", "deliv_updown_20d", "deliv_flow_20d", "accum_days_20d", "dist_days_20d",
+  "accum_score", "accum_flag", "silent_accum", "distrib_flag", "deliv_spike_up", "deliv_spike_down",
+  "mcap_cr", "ffmc_cr", "ff_pct", "impact_cost", "margin_pct", "band_pct", "upper_circuit", "lower_circuit", "circuit_hits_20d", "t2t", "asm_lt_stage", "asm_st_stage", "gsm_flag", "surveilled",
+  "in_fno", "fno_oi_val_cr", "fno_oi_chg_pct", "fno_oi_chg_5d_pct", "fno_long_buildup", "fno_short_buildup", "fno_short_covering", "fno_long_unwinding", "fno_pcr", "fno_atm_iv", "fno_iv_pctile", "fno_carry_pct", "fno_mwpl_pct", "fno_banned",
 ];
 
 export async function stockSnapshot(symbol: string, peers: number) {
@@ -203,4 +250,80 @@ export async function runSpec(spec: ScanSpec, limit: number) {
   const rs = s.ix.col.rs_rating, sym = s.ix.col.symbol, grp = s.ix.col.group, cl = s.ix.col.close;
   const top = hits.map((i) => s.data.rows[i]).sort((a, b) => ((b[rs] as number) ?? 0) - ((a[rs] as number) ?? 0)).slice(0, limit);
   return { matches: hits.length, problems, top_by_rs: top.map((r) => ({ symbol: r[sym], group: r[grp], close: r[cl], rs_rating: r[rs] })), scan };
+}
+
+
+// ----------------------------------------------------------------------------- futures & options
+
+interface FnoRow { symbol: string; [k: string]: unknown }
+interface FnoLatestFile {
+  date: string | null; buildup_counts: Record<string, number>; expiries: unknown; indices: FnoRow[]; stocks: FnoRow[];
+  mwpl: { symbol: string; usage_pct: number | null; banned: boolean; limit: string }[]; mwpl_date: string | null; ban_history: { date: string; banned: string[] }[];
+}
+interface FnoPartFile { dates: string[]; series: Record<string, Record<string, (number | null)[]>> }
+interface FnoHistFile { market: { dates: string[]; buildup: Record<string, number[]>; median_atm_iv: (number | null)[]; median_pcr: (number | null)[]; stock_fut_oi_val_cr: (number | null)[] } }
+
+const FNO_KEYS = ["symbol", "spot", "fut_ret_pct", "buildup", "fut_oi_val_cr", "fut_oi_chg_pct", "oi_chg_5d_pct", "pcr_oi", "atm_iv", "iv_pctile", "iv_skew", "basis_pct", "carry_ann_pct",
+  "rollover_pct", "max_pain", "call_wall", "put_wall", "call_add_strike", "put_add_strike", "opt_expiry", "opt_dte", "mwpl_usage_pct", "banned"];
+const fnoPick = (r: FnoRow) => pick(r, FNO_KEYS);
+
+export async function fnoOverview(top: number) {
+  const d = await readJson<FnoLatestFile>(dataPath("fno", "fno_latest.json"));
+  if (!d?.date) return { error: "no F&O data yet" };
+  const [part, hist, scr] = await Promise.all([readJson<FnoPartFile>(dataPath("fno", "fno_participants.json")), readJson<FnoHistFile>(dataPath("fno", "fno_history.json")), screener()]);
+  const col = scr?.ix.col;
+  const rowOf = new Map<string, Cell[]>();
+  if (scr && col) scr.data.rows.forEach((r) => rowOf.set(r[col.symbol] as string, r));
+  const cell = (sym: string, k: string) => { const r = rowOf.get(sym); return r && col && k in col ? r[col[k]] : null; };
+  const valued = d.stocks.filter((r) => typeof r.fut_oi_val_cr === "number" && (r.fut_oi_val_cr as number) >= 100 && r.buildup);
+  const by = (b: string) => valued.filter((r) => r.buildup === b).sort((a, c) => Math.abs((c.fut_oi_chg_pct as number) ?? 0) - Math.abs((a.fut_oi_chg_pct as number) ?? 0)).slice(0, top)
+    .map((r) => ({ ...fnoPick(r), sector: cell(r.symbol, "sector"), accum_score: cell(r.symbol, "accum_score"), accum_flag: cell(r.symbol, "accum_flag"), distrib_flag: cell(r.symbol, "distrib_flag") }));
+  const flow = new Map<string, number>();
+  for (const r of d.stocks) {
+    if (!r.buildup || typeof r.fut_oi_val_cr !== "number" || typeof r.fut_oi_chg_pct !== "number") continue;
+    const g = r.fut_oi_chg_pct / 100, delta = Math.abs(r.fut_oi_val_cr * g / (1 + g));
+    const sec = (cell(r.symbol, "sector") as string | null) || "Other";
+    flow.set(sec, (flow.get(sec) ?? 0) + (r.buildup === "LB" || r.buildup === "SC" ? 1 : -1) * delta);
+  }
+  const sectors = Array.from(flow.entries()).map(([sector, v]) => ({ sector, net_oi_flow_cr: Math.round(v) })).sort((a, b) => b.net_oi_flow_cr - a.net_oi_flow_cr);
+  const last = (a: (number | null)[] | undefined, n = 1) => (a ? a[a.length - n] ?? null : null);
+  const participants = part ? Object.fromEntries(Object.entries(part.series).map(([who, s]) => [who, {
+    idx_fut_long_pct_now: last(s.idx_fut_long_pct), idx_fut_long_pct_5d_ago: last(s.idx_fut_long_pct, 6), idx_fut_net_now: last(s.idx_fut_net), idx_fut_net_5d_ago: last(s.idx_fut_net, 6),
+    stk_fut_net_now: last(s.stk_fut_net), idx_call_net: last(s.idx_call_net), idx_put_net: last(s.idx_put_net),
+  }])) : null;
+  const m = hist?.market, k = m ? m.dates.length : 0;
+  return {
+    date: d.date, buildup_counts_today: d.buildup_counts, expiries: d.expiries,
+    indices: d.indices.filter((r) => ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"].includes(r.symbol)).map(fnoPick),
+    top_by_buildup: { long_buildup: by("LB"), short_buildup: by("SB"), short_covering: by("SC"), long_unwinding: by("LU") },
+    sector_flow_cr: { strongest: sectors.slice(0, 4), weakest: sectors.slice(-4).reverse() },
+    participants_oi: participants,
+    market_pulse_last_10: m ? { dates: m.dates.slice(-10), buildup: Object.fromEntries(Object.entries(m.buildup).map(([b, a]) => [b, a.slice(-10)])), median_atm_iv: m.median_atm_iv.slice(-10).map(r1), median_pcr: m.median_pcr.slice(-10).map(r2), sessions: k } : null,
+    ban: { date: d.mwpl_date, in_ban: d.mwpl.filter((r) => r.banned).map((r) => r.symbol), near_limit: d.mwpl.filter((r) => !r.banned && (r.usage_pct ?? 0) >= 80).map((r) => ({ symbol: r.symbol, usage_pct: r.usage_pct })) },
+    notes: "OI is end-of-day. Build-up compares near-month futures price change with total futures OI change. PCR/walls/IV use the nearest expiry with a trading day left; index values jump when the weekly expiry rolls.",
+  };
+}
+
+export async function fnoUnderlying(symbol: string) {
+  const sym = symbol.trim().toUpperCase();
+  const d = await readJson<FnoLatestFile>(dataPath("fno", "fno_latest.json"));
+  if (!d?.date) return { error: "no F&O data yet" };
+  const row = d.stocks.find((r) => r.symbol === sym) ?? d.indices.find((r) => r.symbol === sym);
+  if (!row) return { error: `${sym} is not in the F&O segment` };
+  const py = await runPython(["export-fno", sym, "--n", "30"], 60_000);
+  let hist: Record<string, unknown> = {}, chain: Record<string, unknown> = {};
+  if (py.code === 0) { try { const j = JSON.parse(py.stdout); hist = j.history ?? {}; chain = j.chain ?? {}; } catch { /* leave empty */ } }
+  const tail = (k: string, n = 10) => (Array.isArray(hist[k]) ? (hist[k] as unknown[]).slice(-n).map((v) => (typeof v === "number" ? r2(v) : v)) : null);
+  const strikes = (Array.isArray(chain.strikes) ? chain.strikes : []) as { strike: number; ce_oi: number; ce_chg: number; pe_oi: number; pe_chg: number }[];
+  const top = (k: "ce_oi" | "pe_oi" | "ce_chg" | "pe_chg") => [...strikes].sort((a, b) => b[k] - a[k]).slice(0, 3).map((s) => ({ strike: s.strike, [k]: s[k] }));
+  const stock = await stockSnapshot(sym, 0);
+  return {
+    date: d.date, symbol: sym, today: fnoPick(row),
+    last_10_sessions: { dates: tail("dates"), spot: tail("spot"), fut_oi_val_cr: tail("fut_oi_val_cr"), fut_oi_chg_pct: tail("fut_oi_chg_pct"), buildup: tail("buildup"), pcr_oi: tail("pcr_oi"), atm_iv: tail("atm_iv"), basis_pct: tail("basis_pct"), rollover_pct: tail("rollover_pct") },
+    iv_percentile_1y: hist.iv_pctile ?? null, lot_size: chain.lot ?? hist.lot ?? null,
+    chain: { expiry: chain.expiry, dte: chain.dte, pcr_oi: chain.pcr_oi, max_pain: chain.max_pain, largest_call_oi: top("ce_oi"), largest_put_oi: top("pe_oi"), fresh_call_writing: top("ce_chg"), fresh_put_writing: top("pe_chg") },
+    futures_term: chain.term ?? null,
+    mwpl_last_5: Array.isArray(hist.mwpl) ? (hist.mwpl as unknown[]).slice(-5) : null,
+    cash_market: "error" in stock ? null : stock,
+  };
 }

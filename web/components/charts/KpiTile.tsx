@@ -5,6 +5,7 @@ import { fmtDelta, fmtNum, fmtPct } from "@/lib/format";
 import type { Bucket, Ema, HistoryRow, StateCode } from "@/lib/types";
 import { EMAS } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { chipText } from "../themes/shared";
 import { InfoTip, WithInfo } from "../ui/info";
 
 /** Tiny inline-SVG sparkline (no axes; the tile values carry the numbers). */
@@ -34,7 +35,7 @@ export function KpiTile({
   const spark = series.slice(-30);
   if (!last) {
     return (
-      <div className="rounded-lg border border-line bg-surface p-3">
+      <div className="rounded-xl border border-line bg-surface p-3 shadow-card">
         <div className="text-xs font-semibold">{BUCKET_LABEL[bucket]}</div>
         <div className="mt-2 text-xs text-muted">No data</div>
       </div>
@@ -52,8 +53,8 @@ export function KpiTile({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "flex flex-col rounded-lg border bg-surface p-3 text-left transition-colors hover:bg-surface-2",
-        selected ? "border-ink ring-1 ring-ink" : "border-line",
+        "flex flex-col rounded-xl border bg-surface p-3 text-left shadow-card transition-colors hover:border-axis",
+        selected ? "border-accent ring-1 ring-accent hover:border-accent" : "border-line",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -64,7 +65,7 @@ export function KpiTile({
           </span>
         ) : null}
       </div>
-      <div className="text-[11px]" style={{ color: meta?.color }}>{meta?.short ?? "–"}</div>
+      <div className="text-[11px]" style={{ color: meta ? chipText(meta.color) : undefined }}>{meta?.short ?? "–"}</div>
 
       <div className="mt-3 flex items-baseline gap-1.5">
         <span className="text-2xl font-semibold tabular">{fmtPct(p, 0)}</span>

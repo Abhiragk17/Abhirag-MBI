@@ -20,9 +20,15 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  let body: { config?: Record<string, unknown> };
+  let body: { config?: Record<string, unknown>; patch?: Record<string, unknown> };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
-  const cfg = body.config;
+  let cfg = body.config;
+  if (!cfg && body.patch && typeof body.patch === "object" && !Array.isArray(body.patch)) {
+    // change a few keys (the Themes page benchmark picker) without rewriting the rest of the file
+    let current: Record<string, unknown> = {};
+    try { current = JSON.parse(await fs.readFile(FILE(), "utf-8")); } catch { /* no file yet: defaults apply */ }
+    cfg = { ...current, ...body.patch };
+  }
   if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) return NextResponse.json({ error: "config must be an object" }, { status: 400 });
   const file = FILE();
   await fs.mkdir(path.dirname(file), { recursive: true });

@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 
 const STYLE = {
@@ -9,8 +10,13 @@ const STYLE = {
 
 /** green = ok, yellow = recovered/fallback, orange = partial, red = failed/stale.
  * Icon + label always accompany the colour. */
-export function StatusBadge({ level, label }: { level: keyof typeof STYLE; label: string }) {
+export function StatusBadge({ level, label, plain }: { level: keyof typeof STYLE; label: string; plain?: boolean }) {
   const s = STYLE[level];
+  if (plain) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink"><span aria-hidden style={{ color: s.color }}>{s.icon}</span><span className="hidden sm:inline">{label}</span><ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted" /></span>
+    );
+  }
   return (
     <Link
       href="/data"

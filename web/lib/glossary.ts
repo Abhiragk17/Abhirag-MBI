@@ -493,6 +493,349 @@ export const GLOSSARY = {
     what: "The groups and their stocks, one group per line: ###GROUP NAME,NSE:SYMBOL,NSE:SYMBOL. A stock that appears in two groups stays in the first.",
     read: "Saving writes data/config/themes.txt and leaves the original file untouched. Reset returns to the original list.",
   },
+
+  // ---------------------------------------------------------------- delivery, size, surveillance and F&O
+  stock_profile: {
+    title: "Size, surveillance and delivery",
+    what: "NSE data about the company's size, how the exchange treats the stock, and whether buyers are holding or day-trading it.",
+    read: "Read the chips first (is it big, liquid, under any watch list?), then the delivery verdict and chart.",
+  },
+  deliv_pct: {
+    title: "Delivery %",
+    what: "The share of the day's traded shares that were taken for delivery instead of being bought and sold again the same day.",
+    read: "High delivery means people are holding positions (conviction). Low means intraday trading. Compare with the stock's own 50-day average, not with other stocks.",
+  },
+  accum_score: {
+    title: "Accumulation score (0-100)",
+    what: "A blend of five checks over the last 20 sessions: delivered volume on up days vs down days (30), delivery money flow (25), accumulation minus distribution days (20), delivery trend (15) and whether price is still un-extended (10).",
+    read: "65+ is accumulation, 55+ with flat price is silent accumulation, 20 or less with 3+ distribution days is distribution. It describes behaviour, not a forecast.",
+  },
+  silent_accum: {
+    title: "Silent accumulation",
+    what: "Delivery is rising and the score is 55+, yet the price moved less than 8% in a month.",
+    read: "Buyers may be absorbing supply quietly before a move. It can also fizzle, so watch whether price starts to follow.",
+  },
+  deliv_updown: {
+    title: "Up / down delivery",
+    what: "Delivered shares on up-close days divided by delivered shares on down-close days over 20 sessions.",
+    read: "Above 1.5 means holders buy more on strength than they sell on weakness (accumulation). Below 0.7 is the opposite.",
+  },
+  deliv_flow: {
+    title: "Delivery money flow",
+    what: "Where each day closed inside its high-low range (+1 at the high, -1 at the low), weighted by delivered shares, over 20 sessions. Shown from -100 to +100.",
+    read: "Positive means delivered shares changed hands near the day's high. Negative means near the low.",
+  },
+  accum_days: {
+    title: "Accumulation and distribution days",
+    what: "Accumulation day: price closed up on delivered quantity at least 1.25 times its 20-day average. Distribution day: the same on a down close. Counted over the last 20 sessions.",
+    read: "Many more accumulation than distribution days suggests steady buying; the reverse suggests holders are selling into moves.",
+  },
+  deliv_trend: {
+    title: "Delivery trend",
+    what: "Average delivery % of the last 10 sessions minus the average of the 50 sessions before them, in percentage points.",
+    read: "Rising delivery means growing conviction. A big fall means the stock is turning into a day-trading vehicle.",
+  },
+  deliv_qty_rel: {
+    title: "Delivered vs 20D average",
+    what: "Today's delivered shares divided by their average over the previous 20 sessions.",
+    read: "2 or more is a delivery spike. A spike on an up day is read as buying by holders, on a down day as selling by holders.",
+  },
+  mcap: {
+    title: "Market cap",
+    what: "Issued shares multiplied by the latest close, from NSE's share count.",
+    read: "It sets the size bucket and how easily the stock can be traded. It is left blank if a split or bonus has made the stored share count stale.",
+  },
+  free_float: {
+    title: "Free float",
+    what: "The part of the company's shares that is not held by promoters or locked in, and so is actually available to trade. Free-float market cap is that part's value.",
+    read: "A low free float (say under 25%) means a small supply of tradable shares, so the price can move sharply on modest volume.",
+  },
+  impact_cost: {
+    title: "Impact cost",
+    what: "NSE's estimate of how much worse than the quoted price a large market order would fill, as a percentage.",
+    read: "Under 0.1% is very liquid. Higher means wider spreads and thin order books, so expect slippage.",
+  },
+  price_band: {
+    title: "Circuit band",
+    what: "The largest move NSE allows in a day (2%, 5%, 10% or 20%), or no band for index and F&O stocks. Trading stops when the stock hits it.",
+    read: "Stocks closing at the upper or lower circuit show one-sided demand or supply. A band cut often follows a runaway move.",
+  },
+  surveillance: {
+    title: "Surveillance (ASM, GSM, trade-for-trade)",
+    what: "Watch lists the exchange uses for risky or unusual stocks. ASM (stages 1-4) and GSM raise margins and add restrictions. Trade-for-trade (BE/BZ series) allows delivery trades only, no intraday.",
+    read: "Treat any listing as a risk flag: these stocks tend to be volatile and thin. ASM history is only collected from the day the job first ran.",
+  },
+  margin_pct: {
+    title: "Margin",
+    what: "The margin NSE currently requires on the stock (VaR plus extreme-loss plus ad hoc).",
+    read: "Higher margin means the exchange sees the stock as riskier.",
+  },
+  nse_sector: {
+    title: "NSE sector and industry",
+    what: "NSE's own classification of the company, for example Financial Services > Banks.",
+    read: "Use it to compare a stock with true industry peers, which can differ from the app's theme groups.",
+  },
+  deliv_trend_card: {
+    title: "Delivery % by market-cap bucket",
+    what: "Delivered value as a share of traded value, for the whole market and each size bucket, one point per session.",
+    read: "Large caps usually run near 60% and nanocaps near 30%. Sudden jumps often mark index rebalance or expiry days, not conviction. Rising delivery with rising prices is healthier than a rally on falling delivery.",
+  },
+  th_deliv: {
+    title: "Group delivery %",
+    what: "Delivered value divided by traded value across the group's liquid, established stocks, with the change against each stock's own 50-day norm.",
+    read: "A group whose delivery is rising while it leads on price has holders behind the move.",
+  },
+  th_accum_net: {
+    title: "Accumulation minus distribution",
+    what: "Share of the group's stocks with an accumulation signal minus the share with a distribution signal, in percentage points.",
+    read: "Positive means more stocks are being accumulated than distributed. Small groups swing a lot, so check n.",
+  },
+  fno_page: {
+    title: "Futures & Options",
+    what: "End-of-day derivatives data from NSE: futures and options open interest, prices, implied volatility, who holds what, and the ban list.",
+    read: "Open interest (OI) is the number of contracts still open. Rising OI means new positions are being added; falling OI means positions are closing.",
+  },
+  long_buildup: {
+    title: "Long build-up",
+    what: "Futures price rose and open interest rose.",
+    read: "New buyers are opening long positions, which is usually a supportive sign. Strongest when volume and delivery agree.",
+  },
+  short_buildup: {
+    title: "Short build-up",
+    what: "Futures price fell and open interest rose.",
+    read: "New sellers are opening short positions, a bearish positioning sign.",
+  },
+  short_covering: {
+    title: "Short covering",
+    what: "Futures price rose while open interest fell.",
+    read: "Traders who were short are closing out. The rise is fuelled by buying back, not new longs, so it can fade once covering ends.",
+  },
+  long_unwinding: {
+    title: "Long unwinding",
+    what: "Futures price fell while open interest fell.",
+    read: "Traders who were long are exiting. The fall is from selling out, not new shorts.",
+  },
+  fno_map: {
+    title: "Build-up map",
+    what: "Every F&O stock placed by futures price change (across) and futures open-interest change (up). Bubble size is the value of open interest.",
+    read: "Right and up is long build-up, left and up short build-up, right and down short covering, left and down long unwinding. Large bubbles matter more than small ones.",
+  },
+  fut_oi: {
+    title: "Futures open interest",
+    what: "The value of all open futures contracts for the underlying, across expiries (shares multiplied by settlement price).",
+    read: "A rising line with rising price means growing conviction. Falling OI means positions are closing. It drops sharply every monthly expiry.",
+  },
+  pcr: {
+    title: "Put-call ratio (PCR)",
+    what: "Open interest in put options divided by open interest in call options on the nearest expiry.",
+    read: "Above about 1.3 is put-heavy (often read as support, since put writers defend levels). Below 0.7 is call-heavy. Index PCR jumps when the weekly expiry rolls.",
+  },
+  atm_iv: {
+    title: "Implied volatility (ATM IV)",
+    what: "How much movement the option market is pricing in, from the at-the-money call and put, as an annual percentage.",
+    read: "Higher means options are dearer and a bigger move is expected. Compare with its own history using the percentile, not with other stocks.",
+  },
+  iv_pctile: {
+    title: "IV percentile",
+    what: "Where today's implied volatility ranks among the last year's values, 0 to 100.",
+    read: "80+ means options are expensive for this stock; 20 or less means cheap. Cheap options before a compressed price range can precede a move, but not always.",
+  },
+  iv_skew: {
+    title: "IV skew",
+    what: "Implied volatility of a put about 5% below the market minus a call about 5% above it, in volatility points.",
+    read: "Positive means traders pay more for downside protection than for upside. A rising skew is a sign of growing caution.",
+  },
+  basis_carry: {
+    title: "Basis and cost of carry",
+    what: "Basis is the near-month future's premium over the spot price. Carry is the same premium turned into an annual rate.",
+    read: "Normally positive and close to interest rates. A sharply higher carry points to aggressive long buying; negative carry (a discount) shows heavy short pressure.",
+  },
+  rollover: {
+    title: "Rollover %",
+    what: "The share of futures open interest already sitting in later expiries than the near month.",
+    read: "It climbs in the last week before expiry as traders move positions forward. Higher than usual rollover suggests positions are being kept, not closed.",
+  },
+  max_pain: {
+    title: "Max pain",
+    what: "The strike price at which option writers would pay out the least if the underlying finished there on expiry, worked out from open interest.",
+    read: "Prices sometimes drift toward it near expiry, but it is a tendency, not a rule.",
+  },
+  call_wall: {
+    title: "Call wall (resistance zone)",
+    what: "The strike above the current price with the most call open interest.",
+    read: "Call writers have the most at stake there, so it often acts as a ceiling until broken or until the writers cover.",
+  },
+  put_wall: {
+    title: "Put wall (support zone)",
+    what: "The strike below the current price with the most put open interest.",
+    read: "Put writers defend it, so it often acts as a floor until it breaks.",
+  },
+  range_ruler: {
+    title: "Option range ruler",
+    what: "A one-line map: put wall on the left, call wall on the right, spot as a dot and max pain as a diamond, with each level's distance from spot.",
+    read: "Where option writers are concentrated forms an expected trading range. Spot near a wall is testing it.",
+  },
+  fno_expiry: {
+    title: "Option expiry",
+    what: "The nearest option expiry that still has a trading day left, and how many days remain.",
+    read: "Index options expire weekly, stock options monthly. Option stats jump when the expiry rolls over.",
+  },
+  market_pulse: {
+    title: "Market pulse: build-up breadth",
+    what: "How many F&O stocks fall in each build-up state each day, with the median at-the-money implied volatility.",
+    read: "A run of long build-up and short covering is broad risk-on positioning; short build-up and long unwinding the opposite. Rising median IV shows growing nervousness.",
+  },
+  sector_flow: {
+    title: "Sector flow",
+    what: "The value of futures OI added or removed today by NSE sector, positive for long build-up and short covering, negative for short build-up and long unwinding.",
+    read: "It shows which sectors traders are leaning into or out of today. It is one day's positioning, not a trend.",
+  },
+  participants: {
+    title: "Participant positioning",
+    what: "NSE reports open positions by FII (foreign funds), DII (domestic funds), Pro (proprietary traders) and Client (mostly retail).",
+    read: "FII index futures % long is the most-watched gauge of foreign mood: a low figure means they are heavily short. Clients often take the opposite side of FIIs.",
+  },
+  mwpl: {
+    title: "MWPL and F&O ban",
+    what: "MWPL is the market-wide position limit, the most open interest allowed in a stock. Usage is how much of it is used.",
+    read: "At 95% the stock enters the ban: no new positions, only reductions, until usage falls below 80%. Positions are often unwound near the limit, which can move the price.",
+  },
+  fno_chain: {
+    title: "Option chain",
+    what: "Open interest for every strike of one expiry: puts on the left, calls on the right. The toggle switches between total OI and today's change.",
+    read: "Big bars mark where writers are concentrated. Today's change shows where fresh writing or unwinding is happening.",
+  },
+  term_structure: {
+    title: "Futures term structure",
+    what: "Price, open interest and basis for each futures expiry: near, next and far month.",
+    read: "Healthy markets show a gentle upward slope. Large OI in the far month means positions are being rolled forward.",
+  },
+  lot_size: {
+    title: "Lot size",
+    what: "The number of shares in one futures or options contract.",
+    read: "Contract value is price times lot size. Open interest in the app is in shares; divide by the lot size for lots.",
+  },
+  fno_table: {
+    title: "All F&O stocks",
+    what: "Every F&O stock with its derivatives metrics. Click a heading to sort.",
+    read: "Combine the filters, for example long build-up plus low IV percentile plus low MWPL usage, to find candidates worth a closer look.",
+  },
+  peers_card: {
+    title: "Peers and group standing",
+    what: "Compares this stock with the other stocks in its theme group (or, if it has none, with stocks in the same NSE industry), and shows how the group itself is doing.",
+    read: "Strong stocks in strong groups are the cleanest setups. A leader in a weak group, or a laggard in a strong one, is a warning to look closer.",
+  },
+  peer_rank: {
+    title: "Rank in group",
+    what: "Where the stock stands among its peers by RS rating (a 1-99 score of its 3, 6, 9 and 12-month returns against all stocks). 1st means the strongest of the peers.",
+    read: "Top third means a leader of its group; bottom third a laggard. Also check the share of peers it is beating.",
+  },
+  rel_group: {
+    title: "Return vs group",
+    what: "The stock's return over the period minus the average return of its peers, in percentage points.",
+    read: "Positive means it is outperforming its group. A stock that beats its group over 1M, 3M and 6M is showing consistent leadership.",
+  },
+  group_standing: {
+    title: "Group rotation quadrant",
+    what: "The theme group's position on the rotation graph: Leading, Weakening, Lagging or Improving, from its relative strength against the market and the momentum of that strength.",
+    read: "Leading and Improving groups attract money; Weakening and Lagging are losing it. The group's rank is out of all theme groups.",
+  },
+  th_sectors: {
+    title: "Sector layer",
+    what: "The 137 theme groups are rolled up into about 23 sectors (Financials, Healthcare, Capital Goods and so on). A sector is scored exactly like a group: one equal-weight index of all its stocks, measured against the benchmark.",
+    read: "Start here to see which broad part of the market is leading, then open a sector to see which groups inside it are driving it. A strong sector with a few weak groups means the strength is concentrated.",
+  },
+  th_sector_col: {
+    title: "Sector",
+    what: "The sector this group belongs to in the sector layer.",
+    read: "Use the sector filter to see only the groups of one sector.",
+  },
+  th_benchmark: {
+    title: "Benchmark for relative strength",
+    what: "What every group and sector is compared with. The default is an equal-weight index of all theme stocks. You can switch to the whole top-1000 universe or to one market-cap bucket.",
+    read: "Pick Largecap to ask 'who is beating large caps?', or Smallcap to compare with small caps. Quadrants and scores change because 'strong' is always relative. Changing it recomputes the Themes page.",
+  },
+  th_sector_groups: {
+    title: "Groups inside the sector",
+    what: "The theme groups that belong to this sector, each with its own score and rotation quadrant.",
+    read: "If the sector is Leading but most of its groups are Weakening, the strength is narrow. Click a group to open it.",
+  },
+  // ---------------------------------------------------------------- ATR, home panels, indices
+  atr: {
+    title: "ATR (average true range)",
+    what: "How far the price typically moves in one bar, averaged over 14 bars (Wilder's method) and counting overnight gaps. Shown in rupees (points for an index) and as a percentage of the close.",
+    read: "An ATR of 25 (2%) means a normal day covers about ₹25. Traders use it to set stops outside normal noise and to size positions: a higher ATR % means a more volatile stock. On the full chart it follows the bar under the cursor and the chosen timeframe.",
+  },
+  range_52w: {
+    title: "52-week range",
+    what: "The lowest and highest prices of the last 252 trading sessions, adjusted for splits. If less history is available, it covers all of it.",
+    read: "A close near the top of the range shows strength; near the bottom, weakness.",
+  },
+  home_watchlist: {
+    title: "Watchlist",
+    what: "The stocks you starred, with their last close and 1-day change. Lists are saved in this browser.",
+    read: "Use the menu to switch lists. Click a symbol to preview its chart.",
+  },
+  home_viewed: {
+    title: "Most viewed",
+    what: "The stocks you previewed or opened most often, today or over the last week. Counted only in this browser.",
+    read: "A quick way back to the names you have been studying. It says nothing about how good a stock is.",
+  },
+  home_scans: {
+    title: "Scans with most matches",
+    what: "The ready-made and saved scans that match the most stocks on the latest session.",
+    read: "Many matches for bullish scans suggests strength is widespread. Click a scan to see its stocks.",
+  },
+  home_movers: {
+    title: "Market movers",
+    what: "The biggest gainers and losers over the chosen period, and stocks that set a new 52-week high or low today. Thinly traded stocks are left out.",
+    read: "Look for several movers from the same group: that often points to a theme rather than one-off news.",
+  },
+  idx_page: {
+    title: "NSE indices",
+    what: "The main NSE indices with their close, breadth and valuation, from NSE's end-of-day index file.",
+    read: "Compare large, mid, small and micro caps to see which part of the market is holding up. Click an index for its full chart.",
+  },
+  idx_from_high: {
+    title: "From high",
+    what: "How far the index closed below its highest close of the last 250 sessions.",
+    read: "0% means it is at a new high. −10% or lower is commonly called a correction.",
+  },
+  idx_breadth: {
+    title: "% above moving average",
+    what: "The share of stocks in the matching market-cap bucket (or in the whole top 1000 for the Nifty 50 and Nifty 500) that closed above their own 50-session simple moving average (the default, set in the index config).",
+    read: "Above 60% means most stocks are taking part. A rising index with a falling number here is being carried by a few names.",
+  },
+  idx_signal: {
+    title: "Divergence signal",
+    what: "Flags when an index and its breadth disagree. Bearish: the index is near its high while fewer stocks are above their average. Bullish: the index is near its low while more stocks are recovering.",
+    read: "It's an early warning, not a trade signal. A dash means there is no clear disagreement: price is not near an extreme, breadth has not moved enough, or breadth data is missing.",
+  },
+  idx_volume: {
+    title: "Index volume",
+    what: "The total number of shares traded today across the stocks in the index, in crore shares (1 crore = 10 million).",
+    read: "Compare an index with its own past, not with another index: they hold different numbers of stocks.",
+  },
+  idx_pe: {
+    title: "P/E (price to earnings)",
+    what: "The index price divided by the combined earnings per share of its companies.",
+    read: "Higher means investors pay more for each rupee of profit. It's most useful against the same index's own history.",
+  },
+  idx_pb: {
+    title: "P/B (price to book)",
+    what: "The index price divided by the combined net assets (book value) of its companies.",
+    read: "Lower is cheaper relative to assets. Useful for bank-heavy indices.",
+  },
+  idx_yield: {
+    title: "Dividend yield",
+    what: "Dividends paid over the past year as a percentage of the index price.",
+    read: "It usually rises when prices fall. A high yield often goes with a cheaper market.",
+  },
+  cap_rotation: {
+    title: "Cap rotation",
+    what: "Each market-cap index divided by the Nifty 100 and rebased to 100 at the start of the range.",
+    read: "A rising line means that tier is beating large caps, which usually happens when investors take more risk. All lines falling means money is moving to large caps.",
+  },
 } satisfies Record<string, GlossaryEntry>;
 
 export type GlossaryKey = keyof typeof GLOSSARY;

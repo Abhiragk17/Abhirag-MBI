@@ -7,10 +7,16 @@
   consolidate  rebuild data/prices/prices_all.parquet
   compare      --date A --date B [--ema 20]
   export-stock SYMBOL [--adjusted]           (CSV to stdout)
+  export-bars  SYMBOL... [--n 250]           (JSON: adjusted bars + EMAs for chart previews)
   export-history                            (CSV to stdout, parquet fallback)
   day-detail   --date D                       (per-stock table for /stocks)
   classify-preview --config PATH              (JSON: how many states would change)
   themes       group analytics: leaders, rotation (RRG), movers (writes data/themes/)
+  fno          [--from D] [--build [--full]] F&O archive + OI build-up, option chain, IV, participants, MWPL
+  export-fno   SYMBOL [--expiry D]            (JSON: F&O history + option chain for the /fno page)
+  securities   [--from D] [--all] market cap / free float / NSE sector + band, ASM, GSM, T2T archive
+  delivery     [--from D] NSE delivery % archive (accumulation metrics)
+  export-delivery SYMBOL [--n 250]            (JSON: delivery history for the stock page)
   screener     technical screener: ~250 indicators per stock (writes data/screener/)
   demo         [--days 300]                   (synthetic data for UI testing)
 """
@@ -25,13 +31,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import paths, pipeline, store, universe
+from . import indices, paths, pipeline, store, universe
 from .classifier import STATES
 from .status import StatusStore
 
 log = logging.getLogger("mbi")
 
-MUTATING = {"daily", "backfill", "recompute", "universe", "consolidate", "demo", "themes", "screener"}
+MUTATING = {"daily", "backfill", "recompute", "universe", "consolidate", "demo", "themes", "screener", "indices", "delivery", "securities", "fno"}
 
 
 def setup_logging(command: str, to_file: bool) -> str | None:
@@ -104,6 +110,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("symbol")
     s.add_argument("--adjusted", action="store_true")
 
+    s = sub.add_parser("export-bars", help="compact adjusted bars + EMAs for several symbols (JSON to stdout)")
+    s.add_argument("symbols", nargs="+")
+    s.add_argument("--n", type=int, default=250)
+
     s = sub.add_parser("print-config", help="print regime_config.json (writes defaults if missing)")
     s.add_argument("--defaults", action="store_true")
 
@@ -120,6 +130,34 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("themes", help="recompute thematic group analytics from the archive")
     sub.add_parser("screener", help="recompute the technical screener table from the archive")
+
+    s = sub.add_parser("indices", help="download NSE index EOD files (price, volume, P/E) for archived sessions")
+    s.add_argument("--from", dest="start", type=_d, help="backfill from this date (default: recent sessions only)")
+    s.add_argument("--to", dest="end", type=_d)
+
+    s = sub.add_parser("delivery", help="download NSE delivery files (delivery %%, VWAP) for archived sessions")
+    s.add_argument("--from", dest="start", type=_d, help="backfill from this date (default: recent sessions only)")
+    s.add_argument("--to", dest="end", type=_d)
+
+    s = sub.add_parser("securities", help="NSE security master (market cap, free float, sector) + band / ASM / GSM / T2T archive")
+    s.add_argument("--from", dest="start", type=_d, help="backfill the band / surveillance archive from this date")
+    s.add_argument("--to", dest="end", type=_d)
+    s.add_argument("--all", action="store_true", help="refresh every security master row now, not just the stale ones")
+
+    s = sub.add_parser("fno", help="NSE F&O archive: futures / options bhavcopy, participant OI, MWPL + ban list; rebuilds the F&O views")
+    s.add_argument("--from", dest="start", type=_d, help="backfill from this date (default: recent sessions only)")
+    s.add_argument("--to", dest="end", type=_d)
+    s.add_argument("--build", action="store_true", help="only rebuild the derived F&O tables from the archive (offline)")
+    s.add_argument("--full", action="store_true", help="with --build: re-analyse every archived session")
+
+    s = sub.add_parser("export-fno", help="F&O history and option chain for one underlying (JSON to stdout)")
+    s.add_argument("symbol")
+    s.add_argument("--expiry", type=_d)
+    s.add_argument("--n", type=int, default=250)
+
+    s = sub.add_parser("export-delivery", help="per-session delivery for one stock (JSON to stdout)")
+    s.add_argument("symbol")
+    s.add_argument("--n", type=int, default=250)
 
     s = sub.add_parser("demo")
     s.add_argument("--days", type=int, default=300)
@@ -165,6 +203,13 @@ def cmd_compare(args) -> int:
 
 def cmd_export_stock(args) -> int:
     sym = args.symbol.upper()
+    if indices.is_index_key(sym):
+        df = indices.load_indices([sym])
+        df = df.assign(bucket="INDEX", adj_open=df["open"], adj_high=df["high"], adj_low=df["low"],
+                       adj_close=df["close"], adj_volume=df["volume"].fillna(0), adj_factor=1.0)
+        sys.stdout.write(df[["date", "bucket", "adj_open", "adj_high", "adj_low", "adj_close", "adj_volume",
+                             "adj_factor"]].to_csv(index=False, lineterminator="\n"))
+        return 0 if len(df) else 1
     df = store.load_prices()
     df = df[df["symbol"] == sym].sort_values("date")
     if args.adjusted:
@@ -172,6 +217,17 @@ def cmd_export_stock(args) -> int:
         df = adjust.adjust_ohlcv(df, adjust.load_splits(write_report=False))
     sys.stdout.write(df.to_csv(index=False, lineterminator="\n"))
     return 0 if len(df) else 1
+
+
+def cmd_export_bars(args) -> int:
+    from . import adjust, bars
+    idx = [s for s in args.symbols if indices.is_index_key(s)]
+    stocks = [s for s in args.symbols if not indices.is_index_key(s)]
+    out = indices.build_index_bars([s.upper() for s in idx], args.n) if idx else {}
+    if stocks:
+        out.update(bars.build_bars(store.load_prices(), stocks, args.n, adjust.load_splits(write_report=False)))
+    sys.stdout.write(json.dumps(out, separators=(",", ":")))
+    return 0
 
 
 def cmd_universe(args, status: StatusStore) -> int:
@@ -230,6 +286,16 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_compare(args)
     if args.command == "export-stock":
         return cmd_export_stock(args)
+    if args.command == "export-bars":
+        return cmd_export_bars(args)
+    if args.command == "export-fno":
+        from . import fno
+        print(json.dumps({"history": fno.symbol_history(args.symbol, args.n), "chain": fno.chain(args.symbol, args.expiry)}, separators=(",", ":"), allow_nan=False))
+        return 0
+    if args.command == "export-delivery":
+        from . import delivery
+        print(json.dumps(delivery.stock_history(args.symbol, args.n), separators=(",", ":"), allow_nan=False))
+        return 0
     if args.command == "print-config":
         from .classifier import DEFAULT_CONFIG, load_config
         print(json.dumps(DEFAULT_CONFIG if args.defaults else load_config(), indent=2))
@@ -284,6 +350,23 @@ def main(argv: list[str] | None = None) -> int:
             from . import screener
             res = screener.run()
             summary = f"screener: {res['stocks']} stocks x {res.get('fields', 0)} fields as of {res['date']}"
+        elif args.command == "indices":
+            res = indices.sync(pipeline.make_client(), start=args.start, end=args.end)
+            summary = f"indices: {res}"
+        elif args.command == "delivery":
+            from . import delivery
+            res = delivery.sync(pipeline.make_client(), start=args.start, end=args.end)
+            summary = f"delivery: {res}"
+        elif args.command == "fno":
+            from . import fno
+            if args.build or args.full:
+                res = fno.build(full=args.full)
+            else:
+                res = pipeline.run_fno(pipeline.make_client(), start=args.start, end=args.end)
+            summary = f"fno: {res}"
+        elif args.command == "securities":
+            res = pipeline.run_securities(pipeline.make_client(), start=args.start, end=args.end, refresh_all=args.all)
+            summary = f"securities: {res}"
         elif args.command == "demo":
             from .demo import build_demo
             summary = build_demo(status, days=args.days, seed=args.seed, force=args.force)

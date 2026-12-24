@@ -25,6 +25,63 @@ def prices_all_file() -> Path:
     return data_dir() / "prices" / "prices_all.parquet"
 
 
+def indices_dir() -> Path:
+    return data_dir() / "indices"
+
+
+def indices_daily_file(d: date) -> Path:
+    return indices_dir() / "daily" / f"{d.year:04d}" / f"{d.isoformat()}.parquet"
+
+
+def indices_latest_json() -> Path:
+    return indices_dir() / "indices_latest.json"
+
+
+def indices_history_json() -> Path:
+    return indices_dir() / "indices_history.json"
+
+
+def index_config() -> Path:
+    return config_dir() / "index_config.json"
+
+
+def delivery_dir() -> Path:
+    return data_dir() / "delivery"
+
+
+def delivery_daily_file(d: date) -> Path:
+    return delivery_dir() / "daily" / f"{d.year:04d}" / f"{d.isoformat()}.parquet"
+
+
+def delivery_summary_json() -> Path:
+    return delivery_dir() / "delivery_summary.json"
+
+
+def securities_dir() -> Path:
+    return data_dir() / "securities"
+
+
+def securities_file() -> Path:
+    return securities_dir() / "securities.parquet"
+
+
+def surveillance_daily_file(d: date) -> Path:
+    return securities_dir() / "surveillance" / f"{d.year:04d}" / f"{d.isoformat()}.parquet"
+
+
+def fno_dir() -> Path:
+    return data_dir() / "fno"
+
+
+def fno_daily_file(kind: str, d: date) -> Path:
+    """kind: bhav (raw F&O bhavcopy), participant (FII/DII/Pro/Client OI + volume), mwpl (MWPL usage + ban list)."""
+    return fno_dir() / kind / f"{d.year:04d}" / f"{d.isoformat()}.parquet"
+
+
+def fno_table_file() -> Path:
+    return fno_dir() / "fno_daily.parquet"
+
+
 def breadth_dir() -> Path:
     return data_dir() / "breadth"
 
@@ -39,6 +96,10 @@ def history_parquet() -> Path:
 
 def latest_json() -> Path:
     return breadth_dir() / "breadth_latest.json"
+
+
+def ma_breadth_json() -> Path:
+    return breadth_dir() / "ma_breadth.json"
 
 
 def day_detail_file(d: date) -> Path:
@@ -115,6 +176,12 @@ def screener_dir() -> Path:
 
 def theme_config() -> Path:
     return config_dir() / "theme_config.json"
+
+
+def theme_sectors_file() -> Path:
+    """The sector layer (sector -> group names). ``data/config/theme_sectors.json`` overrides the copy shipped at the repo root."""
+    custom = config_dir() / "theme_sectors.json"
+    return custom if custom.exists() else ROOT / "Indian_Theme_Sectors.json"
 
 
 def themes_file() -> Path:

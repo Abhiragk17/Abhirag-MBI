@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { SymbolLink } from "@/components/stock/StockPreview";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, Segmented } from "@/components/ui/button";
+import { ChartGrid, type GridItem } from "@/components/stock/ChartGrid";
+import { StarButton } from "@/components/stock/StarButton";
+import { useWatchlists } from "@/lib/watchlist";
 import { AiInsight } from "@/components/ai/AiInsight";
 import { useAiContext } from "@/components/ai/AiProvider";
 import { InfoTip } from "@/components/ui/info";
@@ -74,6 +78,9 @@ export default function GroupPage({ params }: { params: { slug: string } }) {
       return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir;
     });
   }, [d, sort, role]);
+  const wl = useWatchlists();
+  const [view, setView] = useState<"list" | "charts">("list");
+  const gridItems = useMemo<GridItem[]>(() => stocks.map((r) => ({ symbol: r.symbol, change: r.ret_1d, badge: r.rs != null ? `RS ${r.rs}` : null })), [stocks]);
 
   if (error) return <EmptyState title="Group not found" reason={<>{error}. <Link className="underline" href="/themes">Back to themes</Link></>} className="mx-auto mt-10 max-w-lg" />;
   if (!d || !rebased) return <Skeleton className="h-64" label="Loading group" />;
@@ -127,10 +134,13 @@ export default function GroupPage({ params }: { params: { slug: string } }) {
             <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className="h-8 rounded-md border border-line bg-surface px-2 text-xs">
               <option value="">All stocks</option><option value="leader">Leaders</option><option value="laggard">Laggards</option><option value="new">New listings</option>
             </select>
+            <Segmented<"list" | "charts"> label="View" value={view} onChange={setView} options={[{ value: "list", label: "List" }, { value: "charts", label: "Charts" }]} />
+            <Button size="sm" variant="outline" title={`Add these stocks to the watchlist “${wl.active}”`} onClick={() => wl.add(stocks.map((x) => x.symbol))}>★ Add all</Button>
             <Button size="sm" variant="outline" onClick={() => downloadCsv(`${params.slug}_stocks.csv`, stocks as unknown as Record<string, unknown>[])}>CSV</Button>
           </>} />
         <CardBody>
-          <div className="overflow-x-auto">
+          {view === "charts" ? <ChartGrid items={gridItems} cols={3} n={120} /> : null}
+          <div className="overflow-x-auto" hidden={view === "charts"}>
             <table className="w-full min-w-[960px] text-xs">
               <thead className="border-b border-line text-left text-ink-2"><tr>
                 {th("symbol", "Stock", false)}{th("close", "Close")}{th("ret_1d", "1D")}{th("ret_5d", "1W")}{th("ret_21d", "1M")}{th("ret_63d", "3M")}{th("ret_126d", "6M")}
@@ -139,7 +149,7 @@ export default function GroupPage({ params }: { params: { slug: string } }) {
               <tbody>
                 {stocks.map((r) => (
                   <tr key={r.symbol} className={`border-b border-line/60 hover:bg-surface-2 ${r.liquid ? "" : "opacity-60"}`}>
-                    <td className="py-1 pr-3 font-medium"><Link className="hover:underline" href={`/stocks/${encodeURIComponent(r.symbol)}`}>{r.symbol}</Link>{!r.liquid ? <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] text-muted">illiquid<InfoTip k="th_illiquid" /></span> : null}</td>
+                    <td className="py-1 pr-3 font-medium"><StarButton symbol={r.symbol} className="mr-0.5 text-sm" /><SymbolLink symbol={r.symbol} list={stocks.map((x) => x.symbol)} />{!r.liquid ? <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] text-muted">illiquid<InfoTip k="th_illiquid" /></span> : null}</td>
                     <td className="py-1 pr-3 text-right tabular">{r.close?.toLocaleString("en-IN") ?? "–"}</td>
                     <td className="py-1 pr-3 text-right"><Ret v={r.ret_1d} /></td><td className="py-1 pr-3 text-right"><Ret v={r.ret_5d} /></td>
                     <td className="py-1 pr-3 text-right"><Ret v={r.ret_21d} /></td><td className="py-1 pr-3 text-right"><Ret v={r.ret_63d} /></td><td className="py-1 pr-3 text-right"><Ret v={r.ret_126d} /></td>

@@ -34,11 +34,14 @@ export function Ret({ v, digits = 1, className }: { v: number | null | undefined
   return <span className={cn("tabular", className)} style={{ color }}>{v > 0 ? "+" : v < 0 ? "−" : ""}{Math.abs(v).toFixed(digits)}%</span>;
 }
 
+/** Text on a tinted chip: the hue pulled towards ink, so light hues (amber) stay readable in both themes. */
+export const chipText = (c: string) => `color-mix(in srgb, ${c} 60%, var(--ink))`;
+
 export function QuadBadge({ q }: { q: Quadrant | string | null }) {
   if (!q) return <span className="text-muted">–</span>;
   const c = QUAD_COLOR[q as Quadrant] ?? "#898781";
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ background: `${c}22`, color: c }}>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ background: `${c}22`, color: chipText(c) }}>
       <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: c }} />{q}
     </span>
   );
@@ -48,14 +51,14 @@ export function RoleBadge({ role }: { role: string }) {
   if (!role) return null;
   const map: Record<string, string> = { leader: "#008300", laggard: "#e34948", new: "#898781" };
   const c = map[role] ?? "#898781";
-  return <span className="rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ background: `${c}22`, color: c }}>{role}</span>;
+  return <span className="rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ background: `${c}22`, color: chipText(c) }}>{role}</span>;
 }
 
 export function ScoreBar({ v }: { v: number | null }) {
   if (v == null) return <span className="text-muted">–</span>;
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="relative h-1.5 w-14 overflow-hidden rounded bg-surface-2"><span className="absolute inset-y-0 left-0 rounded" style={{ width: `${v}%`, background: "#2a78d6" }} /></span>
+      <span className="relative h-1.5 w-14 overflow-hidden rounded bg-surface-2"><span className="absolute inset-y-0 left-0 rounded" style={{ width: `${v}%`, background: "var(--accent)" }} /></span>
       <span className="tabular w-8 text-right text-xs font-semibold">{v.toFixed(0)}</span>
     </span>
   );
@@ -69,7 +72,7 @@ export function Spark({ values, w = 70, h = 20 }: { values: (number | null)[]; w
   const up = v[v.length - 1] >= v[0];
   return (
     <svg width={w} height={h} aria-hidden className="inline-block align-middle">
-      <polyline points={pts} fill="none" stroke={up ? "#0ca30c" : "#d03b3b"} strokeWidth={1.4} />
+      <polyline points={pts} fill="none" stroke={up ? "var(--good)" : "var(--critical)"} strokeWidth={1.4} />
     </svg>
   );
 }

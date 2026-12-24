@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MBI Knowledge Graph</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.1/echarts.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◈</span>
+    <div><h1>Knowledge Graph</h1><p class="sub" id="asof">Connecting…</p></div>
+  </div>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search stock, theme or sector…" autocomplete="off" aria-label="Search">
+    <ul id="search-results" class="dropdown" hidden></ul>
+  </div>
+  <div id="state-chip" class="chip" hidden></div>
+</header>
+
+<div id="banner" class="banner" role="alert" hidden></div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+  <button role="tab" data-tab="graph" aria-selected="false">Graph</button>
+  <button role="tab" data-tab="insights" aria-selected="false">Insights</button>
+  <button role="tab" data-tab="themes" aria-selected="false">Themes</button>
+  <button role="tab" data-tab="lab" aria-selected="false">Query lab</button>
+</nav>
+
+<main>
+  <section id="tab-overview" class="tab">
+    <div id="kpis" class="kpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Sectors by theme quadrant</h2><p class="hint">Each bar is a sector; segments show how many of its themes sit in each rotation quadrant. Click a bar to open it in the graph.</p><div id="chart-sectors" class="chart tall"></div></div>
+      <div class="card"><h2>Graph schema</h2><p class="hint">Node labels with counts, and the relationship types connecting them.</p><div id="chart-schema" class="chart tall"></div><p class="hint" id="schema-note"></p></div>
+    </div>
+  </section>
+
+  <section id="tab-graph" class="tab" hidden>
+    <div class="toolbar">
+      <label>Focus
+        <select id="focus"></select>
+      </label>
+      <button id="btn-overview" class="btn">Whole market</button>
+      <label>Min correlation <input id="corr" type="range" min="0.5" max="0.9" step="0.05" value="0.7"><output id="corr-out">0.70</output></label>
+      <div class="crumb" id="crumb"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="graph-wrap">
+      <div id="chart-graph" class="chart graph"></div>
+      <aside id="panel" class="panel"><p class="hint">Click a node for details. Double-click to re-centre the graph on it. Hover to highlight its neighbours.</p></aside>
+    </div>
+  </section>
+
+  <section id="tab-insights" class="tab" hidden>
+    <p class="hint lead">Questions that follow relationships. Each result comes from a Cypher query you can read and edit in the Query lab.</p>
+    <div id="insights" class="stack"></div>
+  </section>
+
+  <section id="tab-themes" class="tab" hidden>
+    <div class="toolbar">
+      <label>Quadrant
+        <select id="f-quad"><option value="">All</option><option>Leading</option><option>Improving</option><option>Weakening</option><option>Lagging</option></select>
+      </label>
+      <label>Sector <select id="f-sector"><option value="">All</option></select></label>
+      <span class="hint" id="themes-count"></span>
+    </div>
+    <div class="card flush"><div class="table-wrap"><table id="themes-table"></table></div></div>
+  </section>
+
+  <section id="tab-lab" class="tab" hidden>
+    <div class="card">
+      <h2>Read-only Cypher</h2>
+      <div class="examples" id="examples"></div>
+      <textarea id="cypher" spellcheck="false" rows="7" aria-label="Cypher query"></textarea>
+      <div class="row"><button id="run" class="btn primary">Run (Ctrl/⌘ + Enter)</button><span id="lab-status" class="hint"></span></div>
+    </div>
+    <div class="card flush"><div class="table-wrap"><table id="lab-table"></table></div></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -30,5 +30,6 @@
     "top_groups": 10,
     "stocks_per_group": 5
   },
-  "aliases": {}
+  "aliases": {},
+  "benchmark": "themes"
 }

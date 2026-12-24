@@ -7,7 +7,7 @@ export interface ScreenField {
 export type Cell = string | number | null;
 export interface ScreenerData {
   generated_at: string; date: string | null; archive_start: string; n_sessions: number; n_stocks: number;
-  bench: Record<string, { label: string; members: number; returns: Record<string, number | null> }>;
+  bench: Record<string, { label: string; members: number | null; returns: Record<string, number | null> }>;
   fields: ScreenField[]; columns: string[]; rows: Cell[][]; error?: string;
 }
 
@@ -150,6 +150,34 @@ export const PRESETS: Preset[] = [
     build: () => [C("vcp_tight", "<=", "0.6"), C("vol_dryup", "=", "1"), C("high_52w_dist", "<=", "15"), C("above_sma200", "=", "1")] },
   { id: "gap", label: "Gap-up with volume", desc: "Opened 2%+ above the previous close on 1.5x relative volume.", build: () => [C("gap_up", "=", "1"), C("rel_vol", ">=", "1.5")] },
   { id: "oversold", label: "Oversold bounce", desc: "RSI 35 or lower, but today closed higher.", build: () => [C("rsi_14d", "<=", "35"), C("streak", ">=", "1")] },
+  { id: "accum", label: "Accumulation (delivery-backed)", desc: "Accumulation score 65+ (delivered volume on up days that close near the high) with the close above SMA 50D.",
+    build: () => [C("accum_flag", "=", "1"), VS("close", ">", "sma_50d")] },
+  { id: "silent-accum", label: "Silent accumulation", desc: "Delivery trending up while price went nowhere (under 8% in a month), within 25% of the 52W high.",
+    build: () => [C("silent_accum", "=", "1"), C("high_52w_dist", "<=", "25")] },
+  { id: "deliv-spike", label: "Delivery spike on an up day", desc: "Delivered quantity 2x its 20-day average on an up close, delivery % at or above its 50-day norm.",
+    build: () => [C("deliv_spike_up", "=", "1")] },
+  { id: "breakout-deliv", label: "Breakout backed by delivery", desc: "In the 52W-high breakout zone with delivery % at least 5 points above its 50-day norm.",
+    build: () => [C("breakout_window", "=", "1"), C("deliv_pct_chg", ">=", "5")] },
+  { id: "distrib", label: "Distribution (delivery-backed)", desc: "Accumulation score 20 or less with 3+ distribution days: holders selling on heavy delivery.",
+    build: () => [C("distrib_flag", "=", "1")] },
+  { id: "surveilled", label: "Under surveillance", desc: "ASM, GSM or trade-for-trade applies: wider margins and restrictions, often thin and volatile.",
+    build: () => [C("surveilled", "=", "1")] },
+  { id: "circuit-up", label: "Closed at upper circuit", desc: "Closed at the upper price band today.", build: () => [C("upper_circuit", "=", "1")] },
+  { id: "fno-long-accum", label: "F&O long build-up + delivery accumulation", desc: "Futures show a long build-up today and delivery agrees (accumulation score 65+).",
+    build: () => [C("fno_long_buildup", "=", "1"), C("accum_flag", "=", "1")] },
+  { id: "fno-cover", label: "F&O short covering on volume", desc: "Futures price up while open interest fell (shorts closing), on 1.5x relative volume.",
+    build: () => [C("fno_short_covering", "=", "1"), C("rel_vol", ">=", "1.5")] },
+  { id: "fno-cheap-squeeze", label: "Cheap options + Bollinger squeeze", desc: "Implied volatility in the lowest 20% of its year while price volatility is compressed: options are cheap before a possible move.",
+    build: () => [C("fno_iv_pctile", "<=", "20"), C("bb_squeeze", "=", "1")] },
+  { id: "fno-near-ban", label: "Near the F&O ban", desc: "80%+ of the market-wide position limit in use. At 95% fresh positions are blocked.", build: () => [C("fno_mwpl_pct", ">=", "80")] },
+  { id: "gap-hold", label: "Gap-up still holding", desc: "Gapped up 2%+ within the last 15 sessions and has not traded back to the pre-gap close, with RS rating 60+.",
+    build: () => [C("gap_up_unfilled", "=", "1"), C("gap_last_days", "<=", "15"), C("rs_rating", ">=", "60")] },
+  { id: "base-near-high", label: "Constructive base near the high", desc: "A 5+ week base no deeper than 35% with the close within 15% of the 52-week high, and RS rating 70+.",
+    build: () => [C("base_constructive", "=", "1"), C("rs_rating", ">=", "70")] },
+  { id: "beat-nifty500", label: "Beating the Nifty 500 (3M, 6M, 1Y)", desc: "Outperforming NSE's real Nifty 500 over all three periods: consistent relative leadership.",
+    build: () => [C("alpha_n500_3m", ">", "0"), C("alpha_n500_6m", ">", "0"), C("alpha_n500_1y", ">", "0")] },
+  { id: "steady-buying", label: "Persistent buying (up/down days)", desc: "At least 1.5 up closes for every down close over 50 sessions, above the 50D SMA.",
+    build: () => [C("updown_days_50d", ">=", "1.5"), VS("close", ">", "sma_50d")] },
   { id: "extended", label: "Extended (pullback risk)", desc: "More than 8 ATRs above the 50D SMA.", build: () => [C("ext_atr_50", ">=", "8")] },
 ];
 
@@ -162,4 +190,79 @@ export function loadSaved(): Saved[] {
 }
 export function storeSaved(list: Saved[]) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage unavailable */ }
+}
+
+// ----------------------------------------------------------------------------- sorting and shared loading
+
+export type Sort = { key: string; dir: 1 | -1 };
+const TEXT_KEYS = new Set(["symbol", "bucket", "group", "sector", "industry"]);
+
+/** Hit row indexes ordered by `sort`; empty values always last. Shared by the table and the chart grid. */
+export function sortHits(data: ScreenerData, ix: Indexed, hits: number[], sort: Sort): number[] {
+  const ci = ix.col[sort.key];
+  if (ci == null) return hits;
+  const text = typeof data.rows[0]?.[ci] === "string" || TEXT_KEYS.has(sort.key);
+  return [...hits].sort((a, b) => {
+    const va = data.rows[a][ci], vb = data.rows[b][ci];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    const d = text ? String(va).localeCompare(String(vb)) : (va as number) - (vb as number);
+    return d * sort.dir;
+  });
+}
+export const defaultDir = (key: string): 1 | -1 => (TEXT_KEYS.has(key) ? 1 : -1);
+
+let screenerP: { v: number; p: Promise<ScreenerData | null> } | null = null;
+/** One shared fetch of the screener table for components outside the Scanner page (preview, palette, watchlist). */
+export function loadScreener(version = 0): Promise<ScreenerData | null> {
+  if (!screenerP || screenerP.v !== version) {
+    const p = fetch("/api/screener", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<ScreenerData>) : null))
+      .catch(() => null);
+    screenerP = { v: version, p };
+    void p.then((d) => { if (!d && screenerP?.p === p) screenerP = null; }); // don't cache a miss
+  }
+  return screenerP.p;
+}
+
+// ----------------------------------------------------------------------------- column views (results tabs)
+
+/** Curated column sets for the Scanner's result tabs. Keys missing from the data are skipped. */
+export const COLUMN_VIEWS: { id: string; label: string; keys: string[] }[] = [
+  { id: "performance", label: "Performance", keys: ["close", "ret_1d", "ret_1w", "ret_1m", "ret_3m", "ret_6m", "ret_12m", "atr_pct_14d", "tv_20d_cr"] },
+  { id: "highs", label: "Highs & lows", keys: ["close", "high_13w_dist", "high_26w_dist", "high_52w_dist", "high_52w_days", "low_52w_dist", "range_pos_52w", "high_ath_dist", "new_high_20d"] },
+  { id: "momentum", label: "Momentum", keys: ["close", "rsi_14d", "rsi_14w", "macd_hist", "adx_14d", "plus_di_14d", "minus_di_14d", "stoch_k_14d"] },
+  { id: "rs", label: "Relative strength", keys: ["rs_rating", "crs_mkt_50d", "crs_mkt_52w", "alpha_mkt_1m", "alpha_mkt_3m", "alpha_mkt_1y", "crs_lc_50d", "crs_lc_52w"] },
+  { id: "ma", label: "Moving averages", keys: ["close", "sma_20d_dist", "sma_50d_dist", "sma_100d_dist", "sma_200d_dist", "ema_20d_dist", "ema_50d_dist", "pullback_ema20"] },
+  { id: "volume", label: "Volume", keys: ["volume", "rel_vol", "vol_vs_sma20", "vol_vs_sma50", "vol_surge_up", "vol_dryup", "updown_vol_50d", "tv_20d_cr"] },
+  { id: "patterns", label: "Patterns", keys: ["minervini_score", "minervini_pass", "bb_width", "bb_squeeze", "nr7", "inside_bar", "vcp_tight", "ext_atr_50"] },
+];
+
+/** Plain-words summary of one condition, e.g. "RSI 14D ≥ 60" or "Close > 1× SMA 50D". */
+export function describeCondition(c: Condition, ix: Indexed): string {
+  const lab = (k: string) => ix.field[k]?.label ?? k;
+  const rhs = c.vsField ? `${c.mult === "1" ? "" : `${c.mult}× `}${lab(c.vsField)}` : c.op === "between" ? `${c.value} – ${c.value2}` : c.value;
+  const op = c.op === "between" ? "between" : c.op;
+  return `${lab(c.field)} ${op} ${rhs}`;
+}
+
+// ----------------------------------------------------------------------------- scan catalogue (dashboard, stock page)
+
+export const LS_SCAN = "mbi.scan.current";
+
+export const presetScan = (p: Preset): Scan => ({ ...emptyScan(), match: p.match ?? "all", conditions: p.build() });
+
+/** Make the Scanner page open with this scan applied (it reads the same key on load). */
+export function stageScan(scan: Scan) {
+  try { localStorage.setItem(LS_SCAN, JSON.stringify(scan)); } catch { /* storage unavailable */ }
+}
+
+export interface CatalogScan { id: string; label: string; desc: string; scan: Scan; hits: number[] }
+
+/** Every ready-made and saved scan with its current matches (row indexes), using each scan's own universe. */
+export function scanCatalog(d: ScreenerData, ix: Indexed): CatalogScan[] {
+  const saved = loadSaved().map((s) => ({ id: `saved:${s.name}`, label: s.name, desc: "Your saved scan", scan: s.scan }));
+  const presets = PRESETS.map((p) => ({ id: p.id, label: p.label, desc: p.desc, scan: presetScan(p) }));
+  return [...saved, ...presets].map((s) => ({ ...s, hits: runScan(d, ix, s.scan) }));
 }

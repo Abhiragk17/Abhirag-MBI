@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, Moon, RefreshCw, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -11,8 +12,11 @@ import { EmaSelector } from "./EmaSelector";
 import { StatusBadge } from "./StatusBadge";
 import { StatusBanner } from "./StatusBanner";
 import { cn } from "@/lib/utils";
-import { InfoTip, WithInfo } from "./ui/info";
+import { WithInfo } from "./ui/info";
+import { Dropdown, menuItem } from "./ui/menu";
 import { AskAi } from "./ai/AskAi";
+import { PreviewProvider } from "./stock/StockPreview";
+import { CommandPalette } from "./CommandPalette";
 
 export interface JobInfo {
   id: string; name: string; running: boolean; exitCode: number | null; error: string | null;
@@ -41,7 +45,12 @@ const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/themes", label: "Themes" },
   { href: "/scanner", label: "Scanner" },
+  { href: "/watchlist", label: "Watchlist" },
   { href: "/stocks", label: "Stocks" },
+  { href: "/indices", label: "Indices" },
+  { href: "/fno", label: "F&O" },
+];
+const MORE = [
   { href: "/data", label: "Data & Quality" },
   { href: "/config", label: "Config" },
 ];
@@ -62,6 +71,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [dark, setDark] = useState(false);
   const lastJob = useRef<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  // where the page tabs scroll sideways (narrow screens), keep the current one in view
+  useEffect(() => {
+    const nav = navRef.current, tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && tab) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - 24;
+  }, [pathname]);
 
   // publish the real header height so sticky sub-bars sit directly beneath it, however the header wraps
   useEffect(() => {
@@ -156,31 +172,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <AppCtx.Provider value={ctx}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-ink focus:px-3 focus:py-1.5 focus:text-sm focus:text-page">Skip to content</a>
       <header ref={headerRef} className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-          <Link href={`/?ema=${ema}`} className="text-sm font-bold tracking-tight">Market Breadth · India</Link>
-          <nav aria-label="Primary" className="flex flex-wrap gap-1">
-            {NAV.map((n) => (
-              <Link
-                key={n.href}
-                href={`${n.href}?ema=${ema}`}
-                aria-current={pathname === n.href || (n.href !== "/" && pathname.startsWith(`${n.href}/`)) ? "page" : undefined}
-                className={cn("rounded px-2 py-1 text-sm", (pathname === n.href || (n.href !== "/" && pathname.startsWith(`${n.href}/`))) ? "bg-surface-2 font-semibold" : "text-ink-2 hover:bg-surface-2")}
-              >
-                {n.label}
-              </Link>
-            ))}
+        {/* xl: one row. Below that: brand, search and actions first, then the scrolling page tabs with the EMA switch. */}
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
+          <Link href={`/?ema=${ema}`} aria-label="MBI India, dashboard" className="order-1 flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight">
+            <span aria-hidden className="flex h-7 w-7 items-end justify-center gap-[3px] rounded-lg bg-ink pb-[7px]">
+              <span className="h-1.5 w-[3px] rounded-full bg-page" /><span className="h-2.5 w-[3px] rounded-full bg-page" /><span className="h-3.5 w-[3px] rounded-full bg-good" />
+            </span>
+            <span className="hidden sm:inline">MBI <span className="font-normal text-ink-2">India</span></span>
+          </Link>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("mbi:quickfind"))} aria-label="Quick find: stocks, themes, pages"
+            className="order-2 flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 text-left text-xs text-muted transition-colors hover:border-axis hover:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:order-3 xl:h-8 xl:max-w-64">
+            <Search aria-hidden className="h-3.5 w-3.5 shrink-0" /><span className="flex-1 truncate">Search stocks, themes…</span><kbd className="hidden rounded border border-line bg-surface px-1.5 text-[10px] sm:inline">/</kbd>
+          </button>
+          <span aria-hidden className="order-4 h-0 basis-full xl:hidden" />
+          <nav ref={navRef} aria-label="Primary" className="no-scrollbar order-5 -mx-1 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 py-0.5 xl:order-2 xl:flex-none">
+            {NAV.map((n) => {
+              const here = pathname === n.href || (n.href !== "/" && pathname.startsWith(`${n.href}/`));
+              return (
+                <Link key={n.href} href={`${n.href}?ema=${ema}`} aria-current={here ? "page" : undefined}
+                  className={cn("shrink-0 rounded-md px-2.5 py-1.5 text-sm transition-colors", here ? "bg-surface-2 font-semibold text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}>
+                  {n.label}
+                </Link>
+              );
+            })}
+            <Dropdown label="More pages" align="left" className="shrink-0" trigger={<span className={cn("inline-flex items-center gap-1", MORE.some((n) => pathname.startsWith(n.href)) ? "font-semibold" : "text-ink-2")}>More <ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted" /></span>}>
+              {MORE.map((n) => <Link key={n.href} role="menuitem" href={`${n.href}?ema=${ema}`} className={menuItem}>{n.label}</Link>)}
+            </Dropdown>
           </nav>
-          <div className="ml-auto flex flex-wrap items-center gap-3 text-xs text-ink-2">
-            <WithInfo k="session" className="tabular"><span>Session <b className="text-ink">{status?.latestDate ?? "–"}</b></span></WithInfo>
-            <span className="hidden lg:inline-flex"><WithInfo k="universe" className="tabular"><span>Universe <b className="text-ink">{uni?.version ?? "–"}</b></span></WithInfo></span>
-            <span className="hidden tabular xl:inline">Refreshed {fmtDateTime(status?.status?.last_run?.finished_at)}</span>
-            <WithInfo k="data_status"><StatusBadge level={status?.badge ?? "ok"} label={status?.badgeLabel ?? "Loading"} /></WithInfo>
-            <WithInfo k="ema_selector"><EmaSelector value={ema} onChange={setEma} /></WithInfo>
-            <Button size="sm" variant="outline" onClick={() => runJob("daily")} disabled={running} title="Runs python -m mbi daily">
-              {running ? "Refreshing…" : "Refresh data"}
+          <div className="order-6 shrink-0 xl:order-4 xl:ml-auto"><WithInfo k="ema_selector"><EmaSelector value={ema} onChange={setEma} /></WithInfo></div>
+          <div className="order-3 flex shrink-0 items-center gap-1 text-xs text-ink-2 sm:gap-2 xl:order-5">
+            <Dropdown label={`Data status: ${status?.badgeLabel ?? "loading"}. Session details`} trigger={<StatusBadge plain level={status?.badge ?? "ok"} label={status?.badgeLabel ?? "Loading"} />} role="dialog" panelClassName="w-72 p-3 text-xs" closeOnClick={false}>
+              <p className="mb-2 font-semibold text-ink"><WithInfo k="data_status">{status?.badgeLabel ?? "Loading"}</WithInfo></p>
+              <dl className="tabular grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <dt className="text-muted"><WithInfo k="session">Session</WithInfo></dt><dd className="text-right font-medium text-ink">{status?.latestDate ?? "–"}</dd>
+                <dt className="text-muted"><WithInfo k="universe">Universe</WithInfo></dt><dd className="text-right font-medium text-ink">{uni?.version ?? "–"}</dd>
+                <dt className="text-muted"><WithInfo k="refresh">Refreshed</WithInfo></dt><dd className="text-right font-medium text-ink">{fmtDateTime(status?.status?.last_run?.finished_at)}</dd>
+              </dl>
+              <Link href="/data" className="mt-2 block rounded px-1 py-1 text-ink underline hover:bg-surface-2">Open Data &amp; Quality →</Link>
+            </Dropdown>
+            <Button size="sm" variant="outline" onClick={() => runJob("daily")} disabled={running} aria-label={running ? "Refreshing data" : "Refresh data"} title="Runs python -m mbi daily">
+              <RefreshCw aria-hidden className={cn("h-3.5 w-3.5", running && "animate-spin")} /><span className="hidden sm:inline">{running ? "Refreshing…" : "Refresh"}</span>
             </Button>
-            <InfoTip k="refresh" className="-ml-2" />
-            <Button size="sm" variant="ghost" onClick={toggleTheme} aria-label="Toggle dark mode">{dark ? "☀" : "☾"}</Button>
+            <Button size="sm" variant="ghost" className="w-8 px-0" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}>
+              {dark ? <Sun aria-hidden className="h-4 w-4" /> : <Moon aria-hidden className="h-4 w-4" />}
+            </Button>
           </div>
         </div>
         {job && (job.running || (job.finishedAt && Date.now() - new Date(job.finishedAt).getTime() < 120_000)) ? (
@@ -193,8 +228,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
       </header>
-      <StatusBanner banners={status?.banners ?? []} />
-      <main id="main" tabIndex={-1} className="mx-auto max-w-[1500px] px-4 py-4 focus:outline-none">{children}</main>
+      <PreviewProvider>
+        <StatusBanner banners={status?.banners ?? []} />
+        <main id="main" tabIndex={-1} className="mx-auto max-w-[1500px] px-4 pb-20 pt-4 focus:outline-none">{children}</main>
+        <CommandPalette />
+      </PreviewProvider>
       <AskAi />
     </AppCtx.Provider>
   );

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 const FILES: Record<string, string> = {
   latest: "themes_latest.json", rrg: "themes_rrg.json", stocks: "themes_stocks.json",
-  regime: "themes_regime.json", corr: "themes_corr.json", digest: "themes_digest.json",
+  regime: "themes_regime.json", sectors: "themes_sectors.json", corr: "themes_corr.json", digest: "themes_digest.json",
 };
 
 export async function GET(_req: Request, { params }: { params: { kind: string } }) {

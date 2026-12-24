@@ -1,13 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { AiInsight } from "@/components/ai/AiInsight";
 import { useAiContext } from "@/components/ai/AiProvider";
+import { ScanMatches } from "@/components/stock/ScanMatches";
+import { StockProfile } from "@/components/stock/StockProfile";
+import { StockPeers } from "@/components/stock/StockPeers";
+import { StarButton } from "@/components/stock/StarButton";
+import { recordView } from "@/lib/views";
+import { isIndexKey, useIndices } from "@/lib/indices";
 import { StockChart } from "@/components/stock/StockChart";
 import { EMA_COLORS } from "@/components/stock/emaColors";
+import { InfoTip } from "@/components/ui/info";
+import { ATR_LENGTH, atrOfBars, fmtAtr } from "@/lib/atr";
+import { fmtInt } from "@/lib/format";
+import type { GlossaryKey } from "@/lib/glossary";
 import { BUCKET_LABEL } from "@/lib/states";
 import type { Bucket } from "@/lib/types";
 
@@ -23,6 +33,8 @@ interface StockBars {
 export default function StockPage({ params }: { params: { symbol: string } }) {
   const { dark, setDark, dataVersion, ema } = useApp();
   const symbol = decodeURIComponent(params.symbol).toUpperCase();
+  const isIndex = isIndexKey(symbol);
+  const indexRows = useIndices(dataVersion, isIndex);  // an index chart starts on its own bucket's breadth, so wait for the list
   const [data, setData] = useState<StockBars | null>(null);
   const [error, setError] = useState<string | null>(null);
   useAiContext(`Stock chart page for symbol ${symbol}.`);
@@ -54,10 +66,32 @@ export default function StockPage({ params }: { params: { symbol: string } }) {
   const prev = data?.bars.at(-2);
   const chg = last && prev ? ((last.close / prev.close - 1) * 100) : null;
 
+  const quote = useMemo<{ label: string; value: string; info?: GlossaryKey }[] | null>(() => {
+    const bars = data?.bars;
+    const b = bars?.at(-1);
+    if (!bars || !b) return null;
+    const year = bars.slice(-252);
+    return [
+      { label: `ATR (${ATR_LENGTH})`, value: fmtAtr(atrOfBars(bars).at(-1), b.close) ?? "–", info: "atr" },
+      { label: "Open", value: b.open.toFixed(2) },
+      { label: "Day range", value: `${b.low.toFixed(2)} – ${b.high.toFixed(2)}` },
+      { label: year.length < 252 ? "Range (all data)" : "52W range", value: `${Math.min(...year.map((x) => x.low)).toFixed(2)} – ${Math.max(...year.map((x) => x.high)).toFixed(2)}`, info: "range_52w" },
+      { label: "Volume", value: fmtInt(b.volume) },
+      ...(data.snapshot?.relVol != null ? [{ label: "Rel. volume", value: `${data.snapshot.relVol.toFixed(2)}×`, info: "rel_vol" as const }] : []),
+    ];
+  }, [data]);
+
+  useEffect(() => { recordView(symbol); }, [symbol]);
+  // no live feed: the tab title carries the last close and its 1-day change so a pinned tab stays informative
+  useEffect(() => {
+    if (!last) return;
+    document.title = `${symbol} ${chg != null ? `${chg >= 0 ? "▲" : "▼"}${Math.abs(chg).toFixed(2)}% ` : ""}${last.close.toFixed(2)} · close`;
+    return () => { document.title = "Market Breadth · India"; };
+  }, [symbol, last, chg]);
+
   return (
     <div className="flex flex-col gap-3">
-      <Link href={`/stocks?ema=${ema}`} className="w-fit text-xs text-ink-2 underline">← All stocks</Link>
-      {data ? <AiInsight title="AI stock read" kind="stock" params={{ symbol }} deps={[symbol]} cta="Generate read" /> : null}
+      <Link href={isIndex ? `/indices?ema=${ema}` : `/stocks?ema=${ema}`} className="w-fit text-xs text-ink-2 underline">← {isIndex ? "All indices" : "All stocks"}</Link>
       {error ? (
         <EmptyState title={`No chart for ${symbol}`} reason={error} className="mx-auto mt-6 max-w-lg" />
       ) : !data ? (
@@ -65,18 +99,30 @@ export default function StockPage({ params }: { params: { symbol: string } }) {
       ) : (
         <Card>
           <CardHeader
+            page
             title={
-              <span className="flex flex-wrap items-baseline gap-x-3">
-                <span className="text-base">{data.symbol}</span>
-                {data.bucket ? <span className="text-xs font-normal text-ink-2">{BUCKET_LABEL[data.bucket] ?? data.bucket}</span> : null}
-                {last ? <span className="tabular text-base">{last.close.toFixed(2)}</span> : null}
-                {chg != null ? <span className="tabular text-xs" style={{ color: chg >= 0 ? "var(--good-text)" : "var(--critical)" }}>{chg >= 0 ? "▲" : "▼"} {Math.abs(chg).toFixed(2)}%</span> : null}
+              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span>{isIndex ? indexRows?.find((r) => r.key === symbol)?.label ?? data.symbol : data.symbol}</span>
+                {isIndex ? null : <StarButton symbol={data.symbol} />}
+                {last ? <span className="tabular text-2xl">{last.close.toFixed(2)}</span> : null}
+                {chg != null ? <span className="tabular text-sm" style={{ color: chg >= 0 ? "var(--good-text)" : "var(--critical)" }}>{chg >= 0 ? "▲" : "▼"} {Math.abs(chg).toFixed(2)}%</span> : null}
+                {data.bucket ? <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs font-normal text-ink-2">{BUCKET_LABEL[data.bucket] ?? data.bucket}</span> : null}
               </span>
             }
-            subtitle={`Daily, split-adjusted · ${data.bars.length} sessions to ${new Date(last!.time * 1000).toISOString().slice(0, 10)} · EMA 10 / 20 / 50 / 200 overlaid`}
+            subtitle={`Daily${isIndex ? ", NSE index (volume = constituent traded quantity)" : ", split-adjusted"} · ${data.bars.length} sessions to ${new Date(last!.time * 1000).toISOString().slice(0, 10)} · EMA 10 / 20 / 50 / 200 overlaid`}
             actions={<a className="text-xs underline" href={`/api/download/stock/${encodeURIComponent(symbol)}?adjusted=1`}>CSV</a>}
           />
           <CardBody>
+            {quote ? (
+              <dl className="mb-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+                {quote.map((x) => (
+                  <div key={x.label} className="bg-surface px-3 py-2">
+                    <dt className="flex items-center gap-1 text-[11px] text-ink-2">{x.label}{x.info ? <InfoTip k={x.info} /> : null}</dt>
+                    <dd className="tabular truncate text-sm font-semibold">{x.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
             {data.snapshot ? (
               <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-2">
                 <span className="tabular">Breadth inputs · {data.snapshot.date}</span>
@@ -92,17 +138,20 @@ export default function StockPage({ params }: { params: { symbol: string } }) {
                     </span>
                   );
                 })}
-                {data.snapshot.relVol != null ? <span className="tabular">rel vol <b className="text-ink">{data.snapshot.relVol.toFixed(2)}×</b></span> : null}
                 {!data.snapshot.valid ? <span className="rounded bg-surface-2 px-1.5 py-0.5">excluded from counts: {data.snapshot.reason || "data"}</span> : null}
                 {data.group ? <Link className="underline" href={`/themes/${data.group.slug}?ema=${ema}`}>Group: {data.group.name} →</Link> : null}
               </div>
             ) : data.group ? (
               <div className="mb-2 text-xs text-ink-2"><Link className="underline" href={`/themes/${data.group.slug}?ema=${ema}`}>Group: {data.group.name} →</Link></div>
             ) : null}
-            <StockChart symbol={data.symbol} bars={data.bars} events={data.events} dark={dark} onThemeChange={setDark} height={chartH} />
+            {isIndex && !indexRows ? <Skeleton className="h-[520px]" label="Loading chart" /> : <StockChart symbol={data.symbol} bars={data.bars} events={data.events} dark={dark} isIndex={isIndex} bucket={isIndex ? indexRows?.find((r) => r.key === symbol)?.bucket : data.bucket} onThemeChange={setDark} height={chartH} />}
           </CardBody>
         </Card>
       )}
+      {data && !isIndex ? <AiInsight title="AI stock read" kind="stock" params={{ symbol }} deps={[symbol]} cta="Generate read" /> : null}
+      {data && !isIndex ? <StockPeers symbol={symbol} /> : null}
+      {data && !isIndex ? <StockProfile symbol={symbol} /> : null}
+      {data && !isIndex ? <ScanMatches symbol={symbol} /> : null}
     </div>
   );
 }

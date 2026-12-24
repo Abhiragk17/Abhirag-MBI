@@ -15,8 +15,8 @@ export interface ChartTokens {
 
 export function chartTokens(dark: boolean): ChartTokens {
   return dark
-    ? { ink: "#f0efec", ink2: "#c3c2b7", muted: "#898781", grid: "#2c2c2a", axis: "#383835", surface: "#1a1a19", dark }
-    : { ink: "#0b0b0b", ink2: "#52514e", muted: "#898781", grid: "#e1e0d9", axis: "#c3c2b7", surface: "#fcfcfb", dark };
+    ? { ink: "#f0efec", ink2: "#c3c2b7", muted: "#96948d", grid: "#2c2c2a", axis: "#383835", surface: "#181817", dark }
+    : { ink: "#0b0b0b", ink2: "#52514e", muted: "#6f6d67", grid: "#e4e3dd", axis: "#c3c2b7", surface: "#ffffff", dark };
 }
 
 /** Common axis/tooltip styling: hairline grid, muted labels, recessive axes. */
@@ -82,12 +82,23 @@ export const toolbox = (t: ChartTokens) => ({
 });
 
 export function EChart({
-  option, height = 320, onEvents, ariaLabel,
-}: { option: EChartsOption; height?: number | string; onEvents?: Record<string, (...a: never[]) => void>; ariaLabel: string }) {
+  option, height = 320, onEvents, ariaLabel, replace = false,
+}: { option: EChartsOption; height?: number | string; onEvents?: Record<string, (...a: never[]) => void>; ariaLabel: string; replace?: boolean }) {
   const style = useMemo(() => ({ height, width: "100%" }), [height]);
   return (
     <div role="img" aria-label={ariaLabel} style={style}>
-      <ReactECharts option={option} style={style} notMerge={false} lazyUpdate onEvents={onEvents as never} opts={{ renderer: "canvas" }} />
+      <ReactECharts option={option} style={style} notMerge={replace} lazyUpdate onEvents={onEvents as never} opts={{ renderer: "canvas" }} />
     </div>
   );
+}
+
+
+/** Category date axis that labels only the first session of each month ("Jul 26") instead of repeating a month for every day. */
+export function monthAxisLabel(dates: string[], base: Record<string, unknown>) {
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const starts = new Set(dates.filter((d, i) => i === 0 || dates[i - 1].slice(0, 7) !== d.slice(0, 7)));   // keyed by value: the index passed to formatters follows the zoom window
+  return {
+    ...base, interval: 0, hideOverlap: true,
+    formatter: (v: string) => (starts.has(v) ? `${mon[Number(v.slice(5, 7)) - 1]} ${v.slice(2, 4)}` : ""),
+  };
 }

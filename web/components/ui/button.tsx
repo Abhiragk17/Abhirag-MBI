@@ -36,27 +36,29 @@ export function Segmented<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("inline-flex rounded-md border border-line bg-surface p-0.5", className)}
+      className={cn("inline-flex rounded-lg border border-line bg-surface-2 p-0.5", className)}
       onKeyDown={(e) => {
+        const root = e.currentTarget;   // React clears currentTarget before the frame below runs
         const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
         if (!step) return;
         e.preventDefault();
         const i = options.findIndex((o) => o.value === value);
         const next = options[(i + step + options.length) % options.length];
         onChange(next.value);
-        requestAnimationFrame(() => (e.currentTarget.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus());
+        requestAnimationFrame(() => (root.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus());
       }}
     >
       {options.map((o) => (
         <button
           key={String(o.value)}
+          type="button"
           role="radio"
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 rounded px-2.5 text-xs font-medium tabular transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-            o.value === value ? "bg-ink text-page" : "text-ink-2 hover:bg-surface-2",
+            "h-7 rounded-md px-2.5 text-xs font-medium tabular transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+            o.value === value ? "bg-surface text-ink shadow-sm ring-1 ring-line dark:bg-line dark:ring-axis dark:focus-visible:ring-accent" : "text-ink-2 hover:text-ink",
           )}
         >
           {o.label}

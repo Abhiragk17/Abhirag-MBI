@@ -37,7 +37,7 @@ export function Alerts({ latest }: { latest: ThemesLatest }) {
                 {d.leaders.map((g, i) => (
                   <li key={g.slug} className="flex items-center gap-2">
                     <span className="w-4 tabular text-muted">{i + 1}</span>
-                    <Link href={groupHref(g.slug)} className="min-w-0 flex-1 truncate font-medium hover:underline">{g.name}</Link>
+                    <Link href={groupHref(g.slug)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate font-medium hover:underline">{g.name}</Link>
                     <QuadBadge q={g.quadrant} /><Ret v={g.ret_1M} />
                   </li>
                 ))}
@@ -55,7 +55,7 @@ export function Alerts({ latest }: { latest: ThemesLatest }) {
               <h3 className="mb-2 text-xs font-semibold text-ink-2">Weakest groups</h3>
               <ul className="space-y-1.5 text-xs">
                 {d.worst_groups.map((g) => (
-                  <li key={g.slug} className="flex items-center gap-2"><Link href={groupHref(g.slug)} className="min-w-0 flex-1 truncate hover:underline">{g.name}</Link><QuadBadge q={g.quadrant} /><Ret v={g.ret_1M} /></li>
+                  <li key={g.slug} className="flex items-center gap-2"><Link href={groupHref(g.slug)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate hover:underline">{g.name}</Link><QuadBadge q={g.quadrant} /><Ret v={g.ret_1M} /></li>
                 ))}
               </ul>
             </div>
@@ -67,7 +67,7 @@ export function Alerts({ latest }: { latest: ThemesLatest }) {
         <Block info="th_emerging" title="Emerging themes" hint={`Moved from Improving or Lagging into Leading in the last ${latest.config.emerging_lookback} sessions.`} empty="None right now" count={latest.emerging.length}>
           {latest.emerging.map((e) => (
             <li key={e.slug} className="flex items-center gap-2">
-              <Link href={groupHref(e.slug)} className="min-w-0 flex-1 truncate font-medium hover:underline">{e.name}</Link>
+              <Link href={groupHref(e.slug)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate font-medium hover:underline">{e.name}</Link>
               <span className="text-muted">from {e.from}, {e.days_in_leading}d</span><Ret v={e.ret_1M} />
             </li>
           ))}
@@ -75,7 +75,7 @@ export function Alerts({ latest }: { latest: ThemesLatest }) {
         <Block info="th_deteriorating" title="Losing leadership" hint="Was Leading within the window and has now slipped to Weakening or Lagging." empty="None right now" count={latest.deteriorating.length}>
           {latest.deteriorating.map((e) => (
             <li key={e.slug} className="flex items-center gap-2">
-              <Link href={groupHref(e.slug)} className="min-w-0 flex-1 truncate font-medium hover:underline">{e.name}</Link>
+              <Link href={groupHref(e.slug)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate font-medium hover:underline">{e.name}</Link>
               <QuadBadge q={e.now} /><span className="text-muted">{e.left_leading_days_ago}d ago</span><Ret v={e.ret_1M} />
             </li>
           ))}
@@ -83,7 +83,7 @@ export function Alerts({ latest }: { latest: ThemesLatest }) {
         <Block info="th_thrust" title="Breadth thrusts" hint={`% of stocks above EMA20 rose ${latest.config.thrust.rise}+ points in ${latest.config.thrust.lookback} sessions to ${latest.config.thrust.level}%+.`} empty="None right now" count={latest.thrusts.length}>
           {latest.thrusts.map((e) => (
             <li key={e.slug} className="flex items-center gap-2">
-              <Link href={groupHref(e.slug)} className="min-w-0 flex-1 truncate font-medium hover:underline">{e.name}</Link>
+              <Link href={groupHref(e.slug)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate font-medium hover:underline">{e.name}</Link>
               <span className="tabular text-ink-2">{e.from.toFixed(0)}% → <b className="text-ink">{e.pct_ema20.toFixed(0)}%</b></span><span className="text-muted">n={e.n_eligible}</span>
             </li>
           ))}

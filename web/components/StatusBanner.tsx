@@ -1,14 +1,15 @@
 "use client";
 
+import { AlertTriangle, CircleAlert, CircleDashed, Info, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Banner } from "@/lib/types";
 
 const LEVEL = {
-  info: { bar: "var(--muted)", icon: "ℹ", label: "Info" },
-  warn: { bar: "var(--warning)", icon: "▲", label: "Warning" },
-  partial: { bar: "var(--serious)", icon: "◐", label: "Partial" },
-  error: { bar: "var(--critical)", icon: "■", label: "Error" },
+  info: { bar: "var(--muted)", icon: Info, label: "Info" },
+  warn: { bar: "var(--warning)", icon: AlertTriangle, label: "Warning" },
+  partial: { bar: "var(--serious)", icon: CircleDashed, label: "Partial" },
+  error: { bar: "var(--critical)", icon: CircleAlert, label: "Error" },
 } as const;
 
 export function StatusBanner({ banners }: { banners: Banner[] }) {
@@ -31,8 +32,9 @@ export function StatusBanner({ banners }: { banners: Banner[] }) {
       {visible.map((b) => {
         const l = LEVEL[b.level];
         return (
-          <div key={b.id} className="flex items-start gap-3 rounded-md border border-line bg-surface px-3 py-2 text-sm" style={{ borderLeft: `4px solid ${l.bar}` }}>
-            <span aria-hidden style={{ color: l.bar }} className="mt-0.5">{l.icon}</span>
+          <div key={b.id} className="flex items-start gap-2.5 rounded-lg border px-3 py-1.5 text-[13px]"
+            style={{ borderColor: `color-mix(in srgb, ${l.bar} 45%, var(--line))`, background: `color-mix(in srgb, ${l.bar} 9%, var(--surface))` }}>
+            <l.icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" style={{ color: `color-mix(in srgb, ${l.bar} 75%, var(--ink))` }} />
             <div className="min-w-0 flex-1">
               <span className="sr-only">{l.label}: </span>
               <span>{b.message}</span>
@@ -46,7 +48,7 @@ export function StatusBanner({ banners }: { banners: Banner[] }) {
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs text-ink-2">{b.details.join("\n")}</pre>
               ) : null}
             </div>
-            <button aria-label="Dismiss" className="text-ink-2 hover:text-ink" onClick={() => dismiss(b.id)}>✕</button>
+            <button aria-label="Dismiss" className="-mr-1 rounded p-0.5 text-ink-2 hover:bg-surface-2 hover:text-ink" onClick={() => dismiss(b.id)}><X aria-hidden className="h-4 w-4" /></button>
           </div>
         );
       })}

@@ -3,31 +3,35 @@
 import { useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
-import { Button, Segmented } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { SubBar, SubTab } from "@/components/ui/subbar";
 import { InfoTip, WithInfo } from "@/components/ui/info";
 import { chartTokens } from "@/components/charts/EChart";
 import { AiInsight } from "@/components/ai/AiInsight";
 import { useAiContext } from "@/components/ai/AiProvider";
 import { Alerts } from "@/components/themes/Alerts";
 import { Leaderboard } from "@/components/themes/Leaderboard";
+import { SectorBoard } from "@/components/themes/Sectors";
 import { Movers } from "@/components/themes/Movers";
 import { CorrelationPanel, RegimePanel } from "@/components/themes/RegimeCorr";
 import { RotationGraph } from "@/components/themes/RotationGraph";
 import { Ret, useThemeData } from "@/components/themes/shared";
-import type { CorrData, RegimeData, RrgData, StockRow, ThemesLatest } from "@/lib/themes";
-import { PERIODS } from "@/lib/themes";
+import type { CorrData, RegimeData, RrgData, SectorsFile, StockRow, ThemesLatest } from "@/lib/themes";
+import { BENCHMARKS, PERIODS } from "@/lib/themes";
 
-type Tab = "leaderboard" | "rotation" | "movers" | "alerts" | "regime";
+type Tab = "sectors" | "leaderboard" | "rotation" | "movers" | "alerts" | "regime";
 
 export default function ThemesPage() {
   const { dataVersion, dark, runJob, status } = useApp();
   const t = chartTokens(dark);
-  const [tab, setTab] = useState<Tab>("leaderboard");
+  const [tab, setTab] = useState<Tab>("sectors");
   const latest = useThemeData<ThemesLatest>("latest", dataVersion);
   const rrg = useThemeData<RrgData>("rrg", dataVersion);
   const stocks = useThemeData<{ stocks: StockRow[] }>("stocks", dataVersion);
   const regime = useThemeData<RegimeData>("regime", dataVersion);
   const corr = useThemeData<CorrData>("corr", dataVersion);
+  const sectors = useThemeData<SectorsFile>("sectors", dataVersion);
+  const [benchBusy, setBenchBusy] = useState(false);
   const running = !!status?.job?.running;
   useAiContext(`Themes page, "${tab}" tab.`);
 
@@ -40,6 +44,15 @@ export default function ThemesPage() {
   }
   const d = latest.data;
   const cov = d.coverage;
+  const benchKey = d.bench.key ?? "themes";
+  const changeBenchmark = async (value: string) => {
+    if (value === benchKey || running || benchBusy) return;
+    setBenchBusy(true);
+    try {
+      const r = await fetch("/api/themes/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patch: { benchmark: value } }) });
+      if (r.ok) await runJob("themes");
+    } finally { setBenchBusy(false); }
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -51,18 +64,29 @@ export default function ThemesPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <WithInfo k="th_market_bar"><span className="text-ink-2">Market (equal weight):</span></WithInfo>
-          {PERIODS.map((p) => <span key={p}>{p} <Ret v={d.bench[`ret_${p}`]} /></span>)}
+          <label className="flex items-center gap-1.5">
+            <WithInfo k="th_benchmark"><span className="text-ink-2">Benchmark:</span></WithInfo>
+            <select value={benchKey} disabled={running || benchBusy} onChange={(e) => void changeBenchmark(e.target.value)} aria-label="Benchmark for relative strength"
+              title={BENCHMARKS.find((b) => b.value === benchKey)?.hint} className="h-8 rounded-md border border-line bg-surface px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              {BENCHMARKS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+            </select>
+          </label>
+          <WithInfo k="th_market_bar"><span className="text-ink-2">{d.bench.label ? `${d.bench.label.replace(" (equal-weight)", "")}:` : "Market (equal weight):"}</span></WithInfo>
+          {PERIODS.map((p) => <span key={p}>{p} <Ret v={d.bench[`ret_${p}`] ?? null} /></span>)}
           <WithInfo k="th_recompute"><Button size="sm" variant="outline" disabled={running} onClick={() => runJob("themes")}>{running ? "Running…" : "Recompute themes"}</Button></WithInfo>
         </div>
       </div>
 
       <AiInsight title="AI rotation brief" kind="themes" params={{}} deps={[]} cta="Generate brief" />
 
-      <Segmented<Tab> label="Section" value={tab} onChange={setTab} options={[
-        { value: "leaderboard", label: "Leaderboard" }, { value: "rotation", label: "Rotation (RRG)" }, { value: "movers", label: "Movers" },
-        { value: "alerts", label: `Alerts & digest (${d.emerging.length + d.deteriorating.length + d.thrusts.length})` }, { value: "regime", label: "Regime & correlation" }]} />
+      <SubBar>
+        <div role="tablist" aria-label="Section" className="flex">
+          {([["sectors", "Sectors"], ["leaderboard", "Leaderboard"], ["rotation", "Rotation (RRG)"], ["movers", "Movers"], ["alerts", `Alerts & digest (${d.emerging.length + d.deteriorating.length + d.thrusts.length})`], ["regime", "Regime & correlation"]] as [Tab, string][])
+            .map(([v, label]) => <SubTab key={v} active={tab === v} onClick={() => setTab(v)}>{label}</SubTab>)}
+        </div>
+      </SubBar>
 
+      {tab === "sectors" ? <SectorBoard data={sectors.data} groups={d.groups} t={t} /> : null}
       {tab === "leaderboard" ? <Leaderboard groups={d.groups} t={t} /> : null}
       {tab === "rotation" ? (rrg.data ? <RotationGraph rrg={rrg.data} t={t} /> : <EmptyState title="Loading rotation data" reason={rrg.error ?? undefined} />) : null}
       {tab === "movers" ? <Movers latest={d} stocks={stocks.data?.stocks ?? null} /> : null}
