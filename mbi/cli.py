@@ -17,6 +17,8 @@
   securities   [--from D] [--all] market cap / free float / NSE sector + band, ASM, GSM, T2T archive
   delivery     [--from D] NSE delivery % archive (accumulation metrics)
   export-delivery SYMBOL [--n 250]            (JSON: delivery history for the stock page)
+  mtf          [--from D] NSE margin trading (MTF) book archive
+  export-mtf   SYMBOL [--n 250]               (JSON: MTF history for the stock page)
   screener     technical screener: ~250 indicators per stock (writes data/screener/)
   demo         [--days 300]                   (synthetic data for UI testing)
 """
@@ -37,7 +39,7 @@ from .status import StatusStore
 
 log = logging.getLogger("mbi")
 
-MUTATING = {"daily", "backfill", "recompute", "universe", "consolidate", "demo", "themes", "screener", "indices", "delivery", "securities", "fno"}
+MUTATING = {"daily", "backfill", "recompute", "universe", "consolidate", "demo", "themes", "screener", "indices", "delivery", "securities", "fno", "mtf"}
 
 
 def setup_logging(command: str, to_file: bool) -> str | None:
@@ -138,6 +140,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("delivery", help="download NSE delivery files (delivery %%, VWAP) for archived sessions")
     s.add_argument("--from", dest="start", type=_d, help="backfill from this date (default: recent sessions only)")
     s.add_argument("--to", dest="end", type=_d)
+
+    s = sub.add_parser("mtf", help="download NSE margin trading (MTF) files for archived sessions")
+    s.add_argument("--from", dest="start", type=_d, help="backfill from this date (default: recent sessions only)")
+    s.add_argument("--to", dest="end", type=_d)
+
+    s = sub.add_parser("export-mtf", help="per-session MTF book for one stock (JSON to stdout)")
+    s.add_argument("symbol")
+    s.add_argument("--n", type=int, default=250)
 
     s = sub.add_parser("securities", help="NSE security master (market cap, free float, sector) + band / ASM / GSM / T2T archive")
     s.add_argument("--from", dest="start", type=_d, help="backfill the band / surveillance archive from this date")
@@ -296,6 +306,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import delivery
         print(json.dumps(delivery.stock_history(args.symbol, args.n), separators=(",", ":"), allow_nan=False))
         return 0
+    if args.command == "export-mtf":
+        from . import mtf
+        print(json.dumps(mtf.stock_history(args.symbol, args.n), separators=(",", ":"), allow_nan=False))
+        return 0
     if args.command == "print-config":
         from .classifier import DEFAULT_CONFIG, load_config
         print(json.dumps(DEFAULT_CONFIG if args.defaults else load_config(), indent=2))
@@ -357,6 +371,11 @@ def main(argv: list[str] | None = None) -> int:
             from . import delivery
             res = delivery.sync(pipeline.make_client(), start=args.start, end=args.end)
             summary = f"delivery: {res}"
+        elif args.command == "mtf":
+            from . import mtf
+            res = mtf.sync(pipeline.make_client(), start=args.start, end=args.end)
+            pipeline.run_screener()
+            summary = f"mtf: {res}"
         elif args.command == "fno":
             from . import fno
             if args.build or args.full:

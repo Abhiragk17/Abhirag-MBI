@@ -45,6 +45,7 @@ data/indices/
 data/delivery/
 data/securities/
 data/fno/
+data/mtf/
 # Run logs and machine-specific run state.
 data/meta/logs/
 data/meta/data_status.json

@@ -7,6 +7,7 @@ import { Segmented } from "@/components/ui/button";
 import { WithInfo } from "@/components/ui/info";
 import { useBars } from "@/lib/bars";
 import { atrOfMini, fmtAtr } from "@/lib/atr";
+import { ExtensionControl } from "./ExtensionControl";
 import { chartHref, useLookup } from "@/lib/lookup";
 import { fmtCell, signColor } from "@/lib/screener";
 import { BUCKET_LABEL } from "@/lib/states";
@@ -111,6 +112,8 @@ function PreviewPanel({ symbol, list, onSelect, onClose }: { symbol: string; lis
         </div>
 
         <p className="tabular -mt-1.5 flex items-center gap-1 text-xs text-ink-2"><WithInfo k="atr">ATR (14)</WithInfo> <b className="font-semibold text-ink">{atr ?? "–"}</b></p>
+
+        <ExtensionControl />
 
         <div className="overflow-hidden rounded-md border border-line">
           {bars === undefined ? <div role="status" aria-busy="true" aria-label={`Loading ${symbol}`} className="h-[240px] animate-pulse bg-surface-2" />

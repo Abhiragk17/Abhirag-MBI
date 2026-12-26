@@ -7,6 +7,7 @@ import { atrOfMini, fmtAtr } from "@/lib/atr";
 import { chartHref, useLookup } from "@/lib/lookup";
 import { fmtCell } from "@/lib/screener";
 import { cn } from "@/lib/utils";
+import { ExtensionControl } from "./ExtensionControl";
 import { MiniChart } from "./MiniChart";
 import { StarButton } from "./StarButton";
 import { SymbolLink, usePreview } from "./StockPreview";
@@ -42,6 +43,7 @@ export function ChartGrid({ items, cols = 3, n = 120 }: { items: GridItem[]; col
 
   return (
     <div>
+      <div className="mb-2"><ExtensionControl /></div>
       <div className={cn("grid gap-3", gridCols)}>
         {visible.map((it) => {
           const b = bars[it.symbol];

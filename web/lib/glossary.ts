@@ -766,6 +766,36 @@ export const GLOSSARY = {
     what: "How far the price typically moves in one bar, averaged over 14 bars (Wilder's method) and counting overnight gaps. Shown in rupees (points for an index) and as a percentage of the close.",
     read: "An ATR of 25 (2%) means a normal day covers about ₹25. Traders use it to set stops outside normal noise and to size positions: a higher ATR % means a more volatile stock. On the full chart it follows the bar under the cursor and the chosen timeframe.",
   },
+  extension: {
+    title: "Over-extended candles (ATR% multiple)",
+    what: "The close's % distance from the EMA you choose, divided by ATR(14) as a % of the close. A candle is marked when that reaches your multiple: pink dot above the candle when stretched above the EMA, teal dot below it when stretched below.",
+    read: "A stock 9% above its EMA with a 3% ATR is at 3×. A mark means the move is stretched, so chasing is riskier and a pause or pullback is more likely; it is not a reversal signal by itself. Strong trends can stay extended for many sessions. Short EMAs usually need smaller multiples than long ones. The small charts match the full chart for EMA 10, 20, 50 and 200. For other lengths they work from about a year of bars, so long ones (100 or more) can miss or add marks there; trust the full chart.",
+  },
+  breakout_pct: {
+    title: "% within the 52-week high",
+    what: "How close to the 52-week high a stock must be to count as in the breakout window. Blank means 3%. The other checks stay the same: above EMA 20 and SMA 50, RSI(14) at least 55.",
+    read: "A smaller number keeps only stocks right at the high; a larger one also catches stocks still building up to it. The Breakout window table column always uses 3%.",
+  },
+  mtf_book: {
+    title: "MTF (margin trading facility) book",
+    what: "Money brokers have lent clients to buy shares, from NSE's daily disclosure. BSE's smaller book is not included. The file for a session comes out the next evening.",
+    read: "A rising book means more leveraged buying; a sharp fall means positions are being closed, sometimes by force. A large book in a weak stock is a risk: falling prices can trigger more selling.",
+  },
+  mtf_chg: {
+    title: "Change in the MTF book",
+    what: "Percent change in the funded amount over 1, 5 or 20 sessions. Blank when the starting book was under Rs 1 crore or a file is missing.",
+    read: "Rising funding with a flat price can mean leveraged buyers are absorbing supply, or that they are stuck. It is context, not a signal by itself.",
+  },
+  mtf_days: {
+    title: "MTF book in days of traded value",
+    what: "The funded amount divided by the average daily NSE traded value of the last 20 sessions.",
+    read: "The higher the number, the longer it would take for funded positions to get out, so a sell-off can be sharper.",
+  },
+  mtf_mcap: {
+    title: "MTF book as % of market cap",
+    what: "The funded amount as a share of the company's market capitalisation.",
+    read: "Higher means a bigger part of the company is held with borrowed money. Compare similar-sized companies.",
+  },
   range_52w: {
     title: "52-week range",
     what: "The lowest and highest prices of the last 252 trading sessions, adjusted for splits. If less history is available, it covers all of it.",

@@ -21,6 +21,7 @@ export interface Condition {
   id: string; field: string; op: Op;
   value: string; value2: string;          // text so half-typed numbers survive re-renders
   vsField: string | null; mult: string;   // compare against another field × multiplier instead of a number
+  pct?: string;                           // breakout window only: "% within the 52W high" (absent/blank = 3)
 }
 export interface Universe {
   buckets: string[]; group: string; minTv: string; tradedOnly: boolean; breadthOnly: boolean; cleanOnly: boolean;
@@ -58,7 +59,30 @@ export function isActive(c: Condition, ix: Indexed): boolean {
   return c.op === "between" ? num(c.value) != null && num(c.value2) != null : num(c.value) != null;
 }
 
+export const BREAKOUT_PCT = 3;
+
+/** "8", "8%" or "2,5" as a number; null when blank or unusable (negative, not a number). */
+export function parsePct(s: string | undefined): number | null {
+  const p = num((s ?? "").replace("%", "").replace(",", "."));
+  return p != null && p >= 0 ? p : null;
+}
+
+/** The breakout window's own "% within the 52W high"; null means the built-in 3%. */
+export function breakoutPct(c: Condition, ix: Indexed): number | null {
+  if (c.field !== "breakout_window" || !("breakout_momentum" in ix.col)) return null;
+  return parsePct(c.pct);
+}
+
+/** Fields a condition adds to the results table. With a custom % the stored 3% flag would contradict the rows. */
+export const conditionColumns = (c: Condition, ix: Indexed) => (breakoutPct(c, ix) != null ? ["high_52w_dist"] : [c.field, c.vsField ?? ""]);
+
 function test(c: Condition, row: Cell[], ix: Indexed): boolean {
+  const pct = breakoutPct(c, ix);
+  if (pct != null) {
+    const dist = row[ix.col.high_52w_dist];
+    const hit = row[ix.col.breakout_momentum] === 1 && typeof dist === "number" && dist <= pct;
+    return Number(hit) === num(c.value);
+  }
   const l = row[ix.col[c.field]];
   if (typeof l !== "number") return false;
   if (c.op === "between") {
@@ -178,6 +202,8 @@ export const PRESETS: Preset[] = [
     build: () => [C("alpha_n500_3m", ">", "0"), C("alpha_n500_6m", ">", "0"), C("alpha_n500_1y", ">", "0")] },
   { id: "steady-buying", label: "Persistent buying (up/down days)", desc: "At least 1.5 up closes for every down close over 50 sessions, above the 50D SMA.",
     build: () => [C("updown_days_50d", ">=", "1.5"), VS("close", ">", "sma_50d")] },
+  { id: "mtf-flat", label: "MTF rising, price flat", desc: "The margin trading book (Rs 5 crore+) rose 15%+ in 20 sessions while the price moved 5% or less.",
+    build: () => [C("mtf_up_price_flat", "=", "1")] },
   { id: "extended", label: "Extended (pullback risk)", desc: "More than 8 ATRs above the 50D SMA.", build: () => [C("ext_atr_50", ">=", "8")] },
 ];
 
@@ -236,11 +262,14 @@ export const COLUMN_VIEWS: { id: string; label: string; keys: string[] }[] = [
   { id: "rs", label: "Relative strength", keys: ["rs_rating", "crs_mkt_50d", "crs_mkt_52w", "alpha_mkt_1m", "alpha_mkt_3m", "alpha_mkt_1y", "crs_lc_50d", "crs_lc_52w"] },
   { id: "ma", label: "Moving averages", keys: ["close", "sma_20d_dist", "sma_50d_dist", "sma_100d_dist", "sma_200d_dist", "ema_20d_dist", "ema_50d_dist", "pullback_ema20"] },
   { id: "volume", label: "Volume", keys: ["volume", "rel_vol", "vol_vs_sma20", "vol_vs_sma50", "vol_surge_up", "vol_dryup", "updown_vol_50d", "tv_20d_cr"] },
+  { id: "mtf", label: "Margin funding", keys: ["close", "ret_1m", "mtf_amt_cr", "mtf_chg_1d_pct", "mtf_chg_5d_pct", "mtf_chg_20d_pct", "mtf_chg_20d_cr", "mtf_days", "mtf_pct_mcap"] },
   { id: "patterns", label: "Patterns", keys: ["minervini_score", "minervini_pass", "bb_width", "bb_squeeze", "nr7", "inside_bar", "vcp_tight", "ext_atr_50"] },
 ];
 
 /** Plain-words summary of one condition, e.g. "RSI 14D ≥ 60" or "Close > 1× SMA 50D". */
 export function describeCondition(c: Condition, ix: Indexed): string {
+  const pct = breakoutPct(c, ix);
+  if (pct != null) return `${c.value === "0" ? "not in " : ""}Breakout window (within ${pct}% of 52W high)`;
   const lab = (k: string) => ix.field[k]?.label ?? k;
   const rhs = c.vsField ? `${c.mult === "1" ? "" : `${c.mult}× `}${lab(c.vsField)}` : c.op === "between" ? `${c.value} – ${c.value2}` : c.value;
   const op = c.op === "between" ? "between" : c.op;

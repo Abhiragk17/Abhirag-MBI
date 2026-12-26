@@ -15,7 +15,7 @@ import { ChartGrid, GRID_COLS, GRID_RANGES, type GridItem } from "@/components/s
 import { downloadCsv } from "@/lib/format";
 import { useWatchlists } from "@/lib/watchlist";
 import {
-  BUCKET_ORDER, COLUMN_VIEWS, DEFAULT_COLUMNS, LS_SCAN, PRESETS, blankCondition, defaultDir, describeCondition, emptyScan, fmtCell, indexData, isActive, loadSaved, runScan, sortHits, storeSaved,
+  BUCKET_ORDER, COLUMN_VIEWS, DEFAULT_COLUMNS, LS_SCAN, PRESETS, blankCondition, breakoutPct, conditionColumns, defaultDir, describeCondition, emptyScan, fmtCell, indexData, isActive, loadSaved, runScan, sortHits, storeSaved,
   type Condition, type Saved, type Scan, type ScreenerData, type Sort,
 } from "@/lib/screener";
 import { BUCKET_LABEL } from "@/lib/states";
@@ -81,7 +81,7 @@ export default function ScannerPage() {
   const hits = useMemo(() => (data && ix ? runScan(data, ix, scan) : []), [data, ix, scan]);
   const shownCols = useMemo(() => {
     if (!ix) return columns;
-    const extra = scan.conditions.flatMap((c) => [c.field, c.vsField ?? ""]).filter((k) => k && ix.field[k] && !columns.includes(k));
+    const extra = scan.conditions.flatMap((c) => conditionColumns(c, ix)).filter((k) => k && ix.field[k] && !columns.includes(k));
     return [...columns, ...Array.from(new Set(extra))];
   }, [columns, scan.conditions, ix]);
 
@@ -89,7 +89,7 @@ export default function ScannerPage() {
     const v = COLUMN_VIEWS.find((c) => c.id === tab);
     if (!ix || !v) return shownCols;
     const base = v.keys.filter((k) => ix.field[k]);
-    const extra = scan.conditions.flatMap((c) => [c.field, c.vsField ?? ""]).filter((k) => k && ix.field[k] && !base.includes(k));
+    const extra = scan.conditions.flatMap((c) => conditionColumns(c, ix)).filter((k) => k && ix.field[k] && !base.includes(k));
     return [...base, ...Array.from(new Set(extra))];
   }, [tab, ix, shownCols, scan.conditions]);
   const sortedHits = useMemo(() => (data && ix ? sortHits(data, ix, hits, sort) : []), [data, ix, hits, sort]);
@@ -108,7 +108,7 @@ export default function ScannerPage() {
   // compact description of the current scan and its best matches, for the "explain these results" insight
   const explainSummary = useMemo(() => {
     if (!data || !ix || !hits.length || hits.length > 400) return "";
-    const conds = scan.conditions.filter((c) => isActive(c, ix)).map((c) => `${ix.field[c.field]?.label ?? c.field} ${c.op} ${c.vsField ? `${c.mult}× ${ix.field[c.vsField]?.label ?? c.vsField}` : c.value}${c.op === "between" ? `..${c.value2}` : ""}`);
+    const conds = scan.conditions.filter((c) => isActive(c, ix)).map((c) => breakoutPct(c, ix) != null ? describeCondition(c, ix) : `${ix.field[c.field]?.label ?? c.field} ${c.op} ${c.vsField ? `${c.mult}× ${ix.field[c.vsField]?.label ?? c.vsField}` : c.value}${c.op === "between" ? `..${c.value2}` : ""}`);
     const rs = ix.col.rs_rating, sym = ix.col.symbol, grp = ix.col.group;
     const top = [...hits].sort((a, b) => ((data.rows[b][rs] as number) ?? 0) - ((data.rows[a][rs] as number) ?? 0)).slice(0, 30)
       .map((i) => `${data.rows[i][sym]} (${data.rows[i][grp]}, RS ${data.rows[i][rs] ?? "–"})`);

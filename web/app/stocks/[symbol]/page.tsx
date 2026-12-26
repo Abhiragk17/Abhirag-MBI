@@ -8,6 +8,7 @@ import { AiInsight } from "@/components/ai/AiInsight";
 import { useAiContext } from "@/components/ai/AiProvider";
 import { ScanMatches } from "@/components/stock/ScanMatches";
 import { StockProfile } from "@/components/stock/StockProfile";
+import { StockMtf } from "@/components/stock/StockMtf";
 import { StockPeers } from "@/components/stock/StockPeers";
 import { StarButton } from "@/components/stock/StarButton";
 import { recordView } from "@/lib/views";
@@ -151,6 +152,7 @@ export default function StockPage({ params }: { params: { symbol: string } }) {
       {data && !isIndex ? <AiInsight title="AI stock read" kind="stock" params={{ symbol }} deps={[symbol]} cta="Generate read" /> : null}
       {data && !isIndex ? <StockPeers symbol={symbol} /> : null}
       {data && !isIndex ? <StockProfile symbol={symbol} /> : null}
+      {data && !isIndex ? <StockMtf symbol={symbol} /> : null}
       {data && !isIndex ? <ScanMatches symbol={symbol} /> : null}
     </div>
   );

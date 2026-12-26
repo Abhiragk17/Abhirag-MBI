@@ -12,6 +12,7 @@ import { DateRange } from "@/components/DateRange";
 import { CompareDays } from "@/components/CompareDays";
 import { HomePanels } from "@/components/dashboard/HomePanels";
 import { DeliveryTrend } from "@/components/dashboard/DeliveryTrend";
+import { MtfTrend } from "@/components/dashboard/MtfTrend";
 import { KpiTile } from "@/components/charts/KpiTile";
 import { BucketToggles, VolumeRatioChart } from "@/components/charts/VolumeRatioChart";
 import { InfoTip, WithInfo } from "@/components/ui/info";
@@ -194,6 +195,7 @@ export default function Dashboard() {
       </Card>
 
       <DeliveryTrend />
+      <MtfTrend />
 
       <Card>
         <CardHeader title={`State statistics · ${BUCKET_LABEL[bucket]}`} info="state_stats" subtitle={`${range} range · EMA${ema}`} actions={<BucketPicker value={bucket} onChange={setBucket} />} />

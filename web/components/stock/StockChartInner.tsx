@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { PCT_MA, UNIVERSES, customSpec, loadChartExtras, registerChartIndicators } from "@/lib/chartIndicators";
 import { TradingChart, COMPACT_FEATURES } from "trading-chart-react";
-import type { Bar, EventInput, IndicatorSpec } from "trading-chart-react";
+import type { Bar, EventInput, IndicatorSpec, TradingChartHandle } from "trading-chart-react";
+import { createSeriesMarkers } from "lightweight-charts";
+import type { ISeriesApi, ISeriesMarkersPluginApi, Time } from "lightweight-charts";
+import { EXT_COLORS, extensionMarks, useExtension } from "@/lib/extension";
+import { ExtensionControl } from "./ExtensionControl";
 import "trading-chart-react/styles.css";
 import { ATR_LENGTH, atrOfBars, fmtAtr } from "@/lib/atr";
 import { EMA_COLORS, EMA_LENGTHS } from "./emaColors";
@@ -63,9 +67,29 @@ export default function StockChartInner({ symbol, bars, events, dark, bucket, is
     return isIndex ? [...INDICATORS, customSpec(PCT_MA, { universe: Math.max(0, u) })] : INDICATORS;
   }, [bucket, isIndex]);
   const legendExtra = useCallback((x: { bars: Bar[]; index: number }) => atrExtra(bars, x), [bars]);
+  // Extension marks: the library has no per-candle marker, so attach them to its price series. Changing the chart
+  // type replaces that series and changing the timeframe replaces the bars; both report through onLayoutChange.
+  const ext = useExtension();
+  const chart = useRef<TradingChartHandle>(null);
+  const marker = useRef<{ series: ISeriesApi<"Candlestick">; api: ISeriesMarkersPluginApi<Time> } | null>(null);
+  const applyMarks = useCallback(() => {
+    const c = chart.current?.controller;
+    const series = c?.chart.panes()[0]?.getSeries().find((s) => ["Candlestick", "Bar"].includes(s.seriesType())) as ISeriesApi<"Candlestick"> | undefined;
+    if (!c || !series) { marker.current = null; return; }  // line-style chart types have no candles to mark
+    if (marker.current?.series !== series) marker.current = { series, api: createSeriesMarkers(series, []) };
+    const real = c.getBars();  // real prices, also on Heikin Ashi
+    marker.current.api.setMarkers(extensionMarks(real, ext).map((m) => ({
+      time: real[m.index].time as Time, position: m.side === 1 ? "aboveBar" : "belowBar", shape: "circle", color: EXT_COLORS[m.side], size: 0.8,
+    })));
+  }, [ext]);
+  useEffect(() => { if (ready) applyMarks(); }, [applyMarks, ready]);
   if (!ready) return <div className="animate-pulse rounded-lg bg-surface-2" style={{ height }} role="status" aria-busy="true" aria-label="Loading chart" />;
   return (
+    <div className="flex flex-col gap-2">
+    <ExtensionControl />
     <TradingChart
+      ref={chart}
+      onLayoutChange={applyMarks}
       data={bars}
       symbol={symbol}
       events={events}
@@ -81,5 +105,6 @@ export default function StockChartInner({ symbol, bars, events, dark, bucket, is
       features={FEATURES}
       settings={SETTINGS}
     />
+    </div>
   );
 }

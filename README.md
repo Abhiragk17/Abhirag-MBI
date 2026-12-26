@@ -28,6 +28,7 @@ use to try the UI. The command refuses to touch an archive that holds real data.
 | `themes` | Group analytics from `Indian_Micro_Sector_Themes.txt`: leaderboard, rotation (RRG), movers, alerts, digest. Also runs at the end of `daily`. Writes `data/themes/` |
 | `screener` | Technical screener table: 287 indicators per stock (highs/lows, moving averages, crossovers, RSI/MACD/ADX, VSTOP, relative strength, volume, patterns). Also runs at the end of `daily`. Writes `data/screener/screener_latest.json` |
 | `delivery [--from D]` | NSE delivery % and VWAP archive; feeds the accumulation score (stock page, Scanner, Themes, Dashboard). Also runs in `daily`. Writes `data/delivery/` |
+| `mtf [--from D]` | NSE margin trading (MTF) book per stock and market-wide (NSE only, published the next evening). Also runs in `daily`. Writes `data/mtf/` |
 | `securities [--from D] [--all]` | Market cap, free float, NSE sector / industry and the price band, ASM, GSM and trade-for-trade archive. Also runs in `daily`. Writes `data/securities/` |
 | `fno [--from D] [--build [--full]]` | Futures and options bhavcopy, participant OI, MWPL and ban list; build-up, option chain, IV and the `/fno` pages. `--build` re-analyses offline. Also runs in `daily`. Writes `data/fno/` |
 | `consolidate` | Rebuilds `data/prices/prices_all.parquet` |

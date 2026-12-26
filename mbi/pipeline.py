@@ -152,6 +152,18 @@ def run_delivery(client: NSEClient, *, start: date | None = None, end: date | No
         return None
 
 
+def run_mtf(client: NSEClient, *, start: date | None = None, end: date | None = None) -> dict[str, int] | None:
+    """The MTF archive is a display extra: a failure must never fail the breadth job."""
+    try:
+        from . import mtf
+        res = mtf.sync(client, start=start, end=end)
+        log.info("mtf: %s", res)
+        return res
+    except Exception:  # noqa: BLE001
+        log.exception("MTF archive failed (breadth results are unaffected)")
+        return None
+
+
 def run_fno(client: NSEClient, *, start: date | None = None, end: date | None = None) -> dict[str, Any] | None:
     """The F&O archive is a display extra: a failure must never fail the breadth job."""
     try:
@@ -274,6 +286,7 @@ def daily(status: StatusStore, *, target: date | None = None, client: NSEClient 
     if not offline:
         run_indices(client)
         run_delivery(client)
+        run_mtf(client)
         run_securities(client)
         run_fno(client)
     run_themes()
@@ -324,6 +337,7 @@ def backfill(status: StatusStore, start: date, end: date | None = None, *, clien
         run_compute(archived[0], archived[-1], status, details_for_last=None)
         run_indices(client, start=start)
         run_delivery(client, start=start)
+        run_mtf(client, start=start)
         run_securities(client, start=start)
         run_fno(client, start=start)
         run_themes()
@@ -340,7 +354,13 @@ def recompute(status: StatusStore, start: date | None, end: date | None, *, stat
         return 0
     start = start or dates[0]
     end = end or dates[-1]
-    return run_compute(start, end, status)
+    n = run_compute(start, end, status)
+    try:
+        from . import mtf
+        mtf.write_summary()
+    except Exception:  # noqa: BLE001 - display extra
+        log.exception("MTF summary failed")
+    return n
 
 
 def day_detail(status: StatusStore, d: date) -> bool:

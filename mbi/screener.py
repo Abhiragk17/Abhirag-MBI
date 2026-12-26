@@ -28,7 +28,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import adjust, delivery, fno, indices, ingest, paths, securities, store, themes
+from . import adjust, delivery, fno, indices, ingest, mtf, paths, securities, store, themes
 from .metrics import JUMP_HIGH, JUMP_LOW
 from .status import now_iso
 
@@ -38,6 +38,9 @@ log = logging.getLogger(__name__)
 
 FIELDS: list[dict[str, Any]] = []
 _KEYS: set[str] = set()
+
+
+BREAKOUT_PCT = 3  # default distance from the 52W high for the breakout window
 
 
 def _f(key: str, label: str, group: str, unit: str, desc: str, *, kind: str = "num", dec: int = 2) -> None:
@@ -61,6 +64,7 @@ G_PATTERN = "Gaps, bases & day counts"
 G_DELIV = "Delivery & accumulation"
 G_SEC = "Size, band & surveillance"
 G_FNO = "F&O"
+G_MTF = "Margin funding (MTF)"
 
 HL_WINDOWS: list[tuple[str, str, int | None]] = [   # key, label, sessions (None = whole archive)
     ("13w", "13W", 63), ("26w", "26W", 126), ("52w", "52W", 252), ("3y", "3Y", 756), ("5y", "5Y", 1260), ("ath", "All-time", None),
@@ -115,6 +119,8 @@ def _register() -> None:
     # --- breakout & gap
     _f("breakout_window", "Breakout window", G_BREAK, "flag",
        "1 when the stock is within 3% of its 52W high, above EMA20 and SMA50, with RSI(14) >= 55: close to breaking out with momentum aligned.", kind="flag", dec=0)
+    _f("breakout_momentum", "Breakout momentum", G_BREAK, "flag",
+       "1 when the close is above EMA20 and SMA50 with RSI(14) >= 55: the Breakout window checks without the 52W-high distance.", kind="flag", dec=0)
     _f("gap_open_pct", "Gap at open", G_BREAK, "%", "Today's open vs the previous close. Large positive = strong overnight demand.")
     _f("gap_up", "Gap up (>= 2%)", G_BREAK, "flag", "1 if today opened at least 2% above the previous close.", kind="flag", dec=0)
     _f("gap_down", "Gap down (<= -2%)", G_BREAK, "flag", "1 if today opened at least 2% below the previous close.", kind="flag", dec=0)
@@ -229,6 +235,8 @@ def _register() -> None:
         _f(key, label, G_SEC, unit, desc, kind=kind, dec=dec)
     for key, label, unit, desc, kind, dec in fno.FIELD_SPECS:
         _f(key, label, G_FNO, unit, desc, kind=kind, dec=dec)
+    for key, label, unit, desc, kind, dec in mtf.FIELD_SPECS:
+        _f(key, label, G_MTF, unit, desc, kind=kind, dec=dec)
 
 
 _register()
@@ -592,7 +600,9 @@ def compute(o: pd.DataFrame, h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame, 
     for n in (20, 50):
         out[f"new_high_{n}d"] = _flag(high >= h.tail(n).max())
         out[f"new_low_{n}d"] = _flag(low <= l.tail(n).min())
-    out["breakout_window"] = _flag((out["high_52w_dist"] <= 3) & (close > out["ema_20d"]) & (close > out["sma_50d"]) & (out["rsi_14d"] >= 55))
+    momentum = (close > out["ema_20d"]) & (close > out["sma_50d"]) & (out["rsi_14d"] >= 55)
+    out["breakout_momentum"] = _flag(momentum)
+    out["breakout_window"] = _flag((out["high_52w_dist"].round(2) <= BREAKOUT_PCT) & momentum)
 
     # custom
     s150, s200 = last(s[150]), out["sma_200d"]
@@ -631,7 +641,7 @@ def compute(o: pd.DataFrame, h: pd.DataFrame, l: pd.DataFrame, c: pd.DataFrame, 
 
     df = pd.DataFrame({k: out[k].reindex(cols) if k in out else np.nan for k in [f["key"] for f in FIELDS]})
     df.index = cols
-    missing = [f["key"] for f in FIELDS if f["key"] not in out and f["key"] not in securities.FIELD_KEYS and f["key"] not in fno.FIELD_KEYS
+    missing = [f["key"] for f in FIELDS if f["key"] not in out and f["key"] not in securities.FIELD_KEYS and f["key"] not in fno.FIELD_KEYS and f["key"] not in mtf.FIELD_KEYS
                and (per is not None or f["key"] not in delivery.FIELD_KEYS)]
     if missing:
         log.warning("screener: %d field(s) not computed: %s", len(missing), missing[:8])
@@ -712,6 +722,10 @@ def run(status=None) -> dict[str, Any]:
     fo = fno.screener_fields(symbols, latest)
     for k in fno.FIELD_KEYS:
         df[k] = fo[k].reindex(symbols)
+
+    mt = mtf.screener_fields(symbols, sessions, c, v, df["mcap_cr"])
+    for k in mtf.FIELD_KEYS:
+        df[k] = mt[k].reindex(symbols)
 
     decs = {f["key"]: f["dec"] for f in FIELDS}
     rows = []

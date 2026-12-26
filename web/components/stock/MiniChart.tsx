@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import type { MiniBars } from "@/lib/bars";
+import { EXT_COLORS, extensionMarks, useExtension } from "@/lib/extension";
 import { EMA_COLORS } from "./emaColors";
 
 const W = 600;
@@ -10,9 +11,10 @@ const W = 600;
 export const MiniChart = memo(function MiniChart({ bars, n = 120, height = 150, emas = [20, 50] }: {
   bars: MiniBars; n?: number; height?: number; emas?: (10 | 20 | 50 | 200)[];
 }) {
+  const ext = useExtension();
   const len = bars.c.length;
   const from = Math.max(0, len - n), cnt = len - from;
-  const volH = height * 0.18, pH = height - volH - 4, pad = 3;
+  const volH = height * 0.18, pH = height - volH - 4, pad = 7;
 
   let lo = Infinity, hi = -Infinity, vmax = 0;
   for (let i = from; i < len; i++) {
@@ -26,6 +28,8 @@ export const MiniChart = memo(function MiniChart({ bars, n = 120, height = 150, 
   const y = (p: number) => pad + (1 - (p - lo) / span) * (pH - pad * 2);
   const step = W / cnt, bw = Math.max(1, step * 0.62);
   const x = (i: number) => (i - from + 0.5) * step;
+  const marks = extensionMarks(bars.c.map((close, i) => ({ high: bars.h[i], low: bars.l[i], close })), ext,
+    (bars as unknown as Record<string, number[] | undefined>)[`ema${ext.length}`]).filter((m) => m.index >= from);
 
   return (
     <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" width="100%" height={height} role="img"
@@ -40,6 +44,11 @@ export const MiniChart = memo(function MiniChart({ bars, n = 120, height = 150, 
             {vmax ? <rect x={x(i) - bw / 2} width={bw} y={height - (bars.v[i] / vmax) * volH} height={(bars.v[i] / vmax) * volH} stroke="none" opacity={0.35} /> : null}
           </g>
         );
+      })}
+      {marks.map((m) => {
+        // zero-length round-capped line: stays a circle although the viewBox is stretched
+        const cy = m.side === 1 ? y(bars.h[m.index]) - 4 : y(bars.l[m.index]) + 4;
+        return <line key={`x${m.index}`} x1={x(m.index)} x2={x(m.index)} y1={cy} y2={cy} stroke={EXT_COLORS[m.side]} strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
       })}
       {emas.map((e) => {
         const s = bars[`ema${e}` as const];

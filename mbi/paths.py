@@ -57,6 +57,22 @@ def delivery_summary_json() -> Path:
     return delivery_dir() / "delivery_summary.json"
 
 
+def mtf_dir() -> Path:
+    return data_dir() / "mtf"
+
+
+def mtf_daily_file(d: date) -> Path:
+    return mtf_dir() / "daily" / f"{d.year:04d}" / f"{d.isoformat()}.parquet"
+
+
+def mtf_revised_file(d: date) -> Path:
+    return mtf_dir() / "revised" / f"{d.isoformat()}.parquet"
+
+
+def mtf_summary_json() -> Path:
+    return mtf_dir() / "mtf_summary.json"
+
+
 def securities_dir() -> Path:
     return data_dir() / "securities"
 

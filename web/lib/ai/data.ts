@@ -180,6 +180,8 @@ const STOCK_FIELDS = [
   "high_52w_dist", "high_52w_days", "low_52w_dist", "rsi_14d", "adx_14d", "macd_bull_chg", "above_sma200", "minervini_pass", "breakout_window", "bb_squeeze", "vcp_tight",
   "vol_dryup", "pullback_ema20", "alpha_mkt_3m", "alpha_n500_3m", "alpha_n500_1y", "alpha_ind_3m", "ext_atr", "gc_50_200d", "dc_50_200d",
   "gap_last_pct", "gap_last_days", "gap_up_unfilled", "gap_up_filled", "base_depth_pct", "base_len_weeks", "base_constructive", "updown_days_50d",
+  // margin trading (MTF) book, NSE only
+  "mtf_age", "mtf_amt_cr", "mtf_chg_1d_pct", "mtf_chg_5d_pct", "mtf_chg_20d_pct", "mtf_days", "mtf_pct_mcap", "mtf_up_price_flat",
   // delivery and accumulation, size, circuit / surveillance, F&O positioning
   "sector", "industry", "deliv_pct", "deliv_pct_avg50", "deliv_pct_chg", "deliv_trend", "deliv_qty_rel", "deliv_updown_20d", "deliv_flow_20d", "accum_days_20d", "dist_days_20d",
   "accum_score", "accum_flag", "silent_accum", "distrib_flag", "deliv_spike_up", "deliv_spike_down",

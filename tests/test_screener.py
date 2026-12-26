@@ -208,3 +208,13 @@ def test_real_benchmarks_need_the_latest_session(data_env):
 def test_registry_has_the_new_groups_and_benchmarks():
     keys = {f["key"] for f in sc.FIELDS}
     assert {"crs_n50_52w", "alpha_n500_1y", "gap_up_unfilled", "base_constructive", "updown_days_50d"} <= keys
+
+
+def test_breakout_window_is_momentum_within_the_default_distance():
+    o, h, l, c, v, bucket, group, valid = _universe()
+    df, _ = sc.compute(o, h, l, c, v, bucket, group, valid)
+    expected = (df["breakout_momentum"] == 1) & (df["high_52w_dist"].round(2) <= sc.BREAKOUT_PCT)
+    assert (df["breakout_window"] == expected.astype(float)).all()
+    momentum = (df["close"] > df["ema_20d"]) & (df["close"] > df["sma_50d"]) & (df["rsi_14d"] >= 55)
+    assert (df["breakout_momentum"] == momentum.astype(float)).all()
+    assert momentum.any() and not momentum.all()

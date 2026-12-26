@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppShell";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { MiniChart } from "@/components/stock/MiniChart";
+import { ExtensionControl } from "@/components/stock/ExtensionControl";
 import { Ret, Th } from "@/components/themes/shared";
 import { useBars } from "@/lib/bars";
 import { atrOfMini, fmtAtr } from "@/lib/atr";
@@ -106,6 +107,8 @@ export default function IndicesPage() {
           <CardBody><CapRotationChart history={hist} n={rot} t={chartTokens(dark)} /></CardBody>
         </Card>
       ) : null}
+
+      <ExtensionControl />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((r) => {
